@@ -1,5 +1,5 @@
 # Session Handover
-_Generated: 2026-10-19T18:18:20Z_
+_Generated: 2026-10-25T18:46:22Z_
 _Branch: main_
 _Trigger: session-end | Context at compact: unknown%_
 _Compact count this project: 0_
@@ -22,7 +22,7 @@ v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as 
 
 ## 🔄 In Progress (Exact Resume Point)
 **Branch:** `main`
-**Last commit:** `e61768e fix: keep lint caches and runtime lock files out of the plugin zip`
+**Last commit:** `506a31a fix: split the API-doc snapshot so a local refresh cannot dirty the tree`
 **Next immediate action:** Decide: Phase 5 Warp (AGENTS.md generator, small — cek-mcp already reaches Warp) or Phase 3 Antigravity adapter (larger, partial parity, closed source)
 
 ---
@@ -58,12 +58,12 @@ v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as 
 **This exact conversation** (SDK/CLI transcript resume):
 ```bash
 # Same machine AND same directory it started in:
-claude --resume 9abf59e2-6929-4fec-a9db-6e96ef33d0a8
+claude --resume dcd67cfa-09f7-44b7-8689-e543e5dbaec4
 ```
-- Session ID    : `9abf59e2-6929-4fec-a9db-6e96ef33d0a8`
-- Transcript    : `/Users/theranosis_dx/.claude/projects/-Users-theranosis-dx-projects-context-engineering-kit--claude-worktrees-jolly-napier-2153f7/9abf59e2-6929-4fec-a9db-6e96ef33d0a8.jsonl`
-- Bound to cwd  : `/Users/theranosis_dx/projects/context-engineering-kit/.claude/worktrees/jolly-napier-2153f7`
-- Stored at     : `~/.claude/projects/-Users-theranosis-dx-projects-context-engineering-kit--claude-worktrees-jolly-napier-2153f7/9abf59e2-6929-4fec-a9db-6e96ef33d0a8.jsonl`
+- Session ID    : `dcd67cfa-09f7-44b7-8689-e543e5dbaec4`
+- Transcript    : `/Users/theranosis_dx/.claude/projects/-Users-theranosis-dx-projects-context-engineering-kit/dcd67cfa-09f7-44b7-8689-e543e5dbaec4.jsonl`
+- Bound to cwd  : `/Users/theranosis_dx/projects/context-engineering-kit`
+- Stored at     : `~/.claude/projects/-Users-theranosis-dx-projects-context-engineering-kit/dcd67cfa-09f7-44b7-8689-e543e5dbaec4.jsonl`
 
 > ⚠️ Transcript resume is **cwd-bound**. It only works from the same directory
 > on the same machine. If this session started in a git **worktree**, that
@@ -110,17 +110,17 @@ bash scripts/session_sync.sh --load
 ## 🌿 Git Context
 ```
 Branch  : main
-Commit  : e61768e fix: keep lint caches and runtime lock files out of the plugin zip
+Commit  : 506a31a fix: split the API-doc snapshot so a local refresh cannot dirty the tree
 Status  : clean
 ```
 
 Recent commits:
 ```
+506a31a fix: split the API-doc snapshot so a local refresh cannot dirty the tree
+eb35ec6 fix: record opencode `todo.updated` as declined (drift advisory)
+9528df3 chore(docs): refresh fetched API docs
+55ce39c chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-19T18:18:19Z]
 e61768e fix: keep lint caches and runtime lock files out of the plugin zip
-11c8243 feat: check runtime capability claims against the docs they cite (v4.1.0)
-61b4747 chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-19T16:33:48Z]
-a88d8e7 chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-19T16:33:48Z]
-b802ba4 fix: re-verify every runtime claim against its live doc (v4.0.1)
 ```
 
 ---
