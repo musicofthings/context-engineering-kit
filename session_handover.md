@@ -1,5 +1,5 @@
 # Session Handover
-_Generated: 2026-10-25T18:46:22Z_
+_Generated: 2026-10-25T18:46:23Z_
 _Branch: main_
 _Trigger: session-end | Context at compact: unknown%_
 _Compact count this project: 0_
@@ -22,7 +22,7 @@ v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as 
 
 ## 🔄 In Progress (Exact Resume Point)
 **Branch:** `main`
-**Last commit:** `506a31a fix: split the API-doc snapshot so a local refresh cannot dirty the tree`
+**Last commit:** `b0fe580 chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-25T18:46:21Z]`
 **Next immediate action:** Decide: Phase 5 Warp (AGENTS.md generator, small — cek-mcp already reaches Warp) or Phase 3 Antigravity adapter (larger, partial parity, closed source)
 
 ---
@@ -110,17 +110,17 @@ bash scripts/session_sync.sh --load
 ## 🌿 Git Context
 ```
 Branch  : main
-Commit  : 506a31a fix: split the API-doc snapshot so a local refresh cannot dirty the tree
+Commit  : b0fe580 chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-25T18:46:21Z]
 Status  : clean
 ```
 
 Recent commits:
 ```
+b0fe580 chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-25T18:46:21Z]
 506a31a fix: split the API-doc snapshot so a local refresh cannot dirty the tree
 eb35ec6 fix: record opencode `todo.updated` as declined (drift advisory)
 9528df3 chore(docs): refresh fetched API docs
 55ce39c chore(context): save session state — v4.0 universal runtime support — Phase 4 (cek-mcp universal floor) shipped as v3.4.0 [2026-10-19T18:18:19Z]
-e61768e fix: keep lint caches and runtime lock files out of the plugin zip
 ```
 
 ---
