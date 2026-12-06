@@ -164,9 +164,9 @@ log "Committing session snapshot to git (cwd=$MAIN_ROOT)..."
   # turn-ledger.jsonl / tool-failures.jsonl are deliberately absent: they are
   # per-session append-only logs, gitignored by design.
   # state.json is gitignored (machine-local); only portable files are staged.
-  for _f in session_handover.md; do
-    [ -f "$_f" ] && git add "$_f" 2>/dev/null || true
-  done
+  if [ -f session_handover.md ]; then
+    git add session_handover.md 2>/dev/null || true
+  fi
   if git diff --cached --quiet 2>/dev/null; then
     log "No changes to commit (files unchanged)"
   else
