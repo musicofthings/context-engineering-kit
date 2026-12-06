@@ -1,9 +1,11 @@
 ---
 name: morning-brief
-description: Display the daily AI news digest from configured RSS feeds. Auto-generated once per day at session start. Use /context-engineering-kit:morning-brief to read today's brief.
+description: "Display the daily AI news digest from configured RSS feeds. Auto-generated once per day at session start. Trigger: /context-engineering-kit:morning-brief or /morning-brief."
 user-invocable: true
 when_to_use: user asks about today's AI news, what's new in AI, or morning brief
 ---
+
+**Installs:** `/context-engineering-kit:morning-brief` when this kit is a Claude Code plugin, and `/morning-brief` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # /morning-brief
 

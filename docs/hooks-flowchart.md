@@ -210,8 +210,7 @@ sequenceDiagram
     CC->>PRE: PreCompact (stdin: trigger, context_pct)
     PRE->>PRE: merge state.json (compact_count++)
     PRE->>PY: regenerate session_handover.md
-    PRE->>PY: update_context_files.py (CLAUDE.md)
-    PRE->>GIT: commit --no-verify (snapshot)
+    PRE->>GIT: commit --no-verify (handover snapshot only)
     PRE-->>CC: inject "CONTEXT PRESERVED" text
     CC->>CC: compact context window
     CC->>POST: PostCompact

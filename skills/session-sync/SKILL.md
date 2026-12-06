@@ -1,9 +1,11 @@
 ---
 name: session-sync
-description: Save or load session state to/from git for cross-device and cross-subscription continuity. Use /session-sync save before switching machines or subscriptions. Use /session-sync load on a new device after git pull.
+description: "Save or load session state to and from git for cross-device and cross-subscription continuity. Trigger: /context-engineering-kit:session-sync or /session-sync save before switching machines, and the same command with load on a new device after git pull."
 user-invocable: true
 when_to_use: user mentions switching devices, switching subscriptions, working from home vs office
 ---
+
+**Installs:** `/context-engineering-kit:session-sync` when this kit is a Claude Code plugin, and `/session-sync` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # Session Sync — Cross-Device Continuity
 

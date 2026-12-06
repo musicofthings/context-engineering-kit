@@ -6,7 +6,7 @@ Thin adapters set `CLAUDE_PROJECT_DIR` / `CEK_RUNTIME` and dispatch into that co
 | Runtime | Config entrypoint | Adapter | Notes |
 |---------|-------------------|---------|--------|
 | **Claude Code** | `hooks/hooks.json` (plugin) + `.claude/settings.json` (project) | direct | Full event set; injects SessionStart / UserPromptSubmit stdout into context |
-| **Cursor** | `.cursor/hooks.json` | `.cursor/hooks/*.sh` → `cek_runtime.sh` | camelCase events; `sessionStart` injects via JSON `additional_context`, everything else → stderr |
+| **Cursor** | `.cursor/hooks.json` | `.cursor/hooks/*.sh` → `cek_runtime.sh` | camelCase events; `sessionStart` injects via JSON `additional_context`; `beforeReadFile` answers with `{"permission":"allow"}` or `deny`; `beforeSubmitPrompt` can add `additional_context` |
 | **Codex** | `.codex/hooks.json` (project) + `.codex-plugin/plugin.json` → `hooks/codex-hooks.json` (plugin) | `.codex/hooks/run.sh` | Portable relative commands only. The plugin manifest **must** name its hooks file — Codex otherwise defaults to `hooks/hooks.json`, the Claude manifest |
 | **Grok Build** | `.grok/hooks/cek-hooks.json`; Grok also reads `.claude/settings.json` and `.cursor/hooks.json` | `.grok/hooks/run.sh` | **camelCase payload** — the adapter normalises it to the core's snake_case. `PreToolUse` is the only blocking event (exit 2 denies); everything else fails open. No `async` in its schema |
 
@@ -157,18 +157,19 @@ non-session branch. The normaliser now omits absent keys instead.
 | Event | Claude Code | Cursor | Codex | Grok Build | opencode | Antigravity CLI | Kit hook / chain |
 |-------|:------:|:------:|:------:|:------:|:------:|:------:|------------------|
 | Setup | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `native-event-log.sh` (Claude only) |
-| SessionStart | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `session-start` chain + `compact-restore.sh` + `session-title.sh` |
-| SessionEnd | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | `session-end.sh` |
-| UserPromptSubmit | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | `usage-sentinel.sh` |
+| SessionStart | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | `session-start` chain + `compact-restore.sh` + `session-title.sh` |
+| SessionEnd | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | `session-end.sh` |
+| UserPromptSubmit | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | `usage-sentinel.sh` |
 | UserPromptExpansion | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `native-event-log.sh` (Claude only) |
 | PreToolUse | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `guard-dangerous.sh` |
+| PreSkillShellCommand | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `guard-dangerous.sh` (Claude only) |
 | PostToolUse | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `track-changes.sh` |
 | PostToolUseFailure | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | `post-tool-failure.sh` |
 | PostToolBatch | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `native-event-log.sh` (Claude only) |
 | PermissionRequest | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ | `auto-approve-permissions.sh` |
 | PermissionDenied | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | `permission-denied.sh` |
-| Stop | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `stop` chain |
-| StopFailure | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | `stop-failure.sh` |
+| Stop | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | `stop` chain |
+| StopFailure | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | `stop-failure.sh` |
 | Notification | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | `notify.sh` |
 | MessageDisplay | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | _not wired_ |
 | TaskCreated | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `native-event-log.sh` (Claude only) |
@@ -177,7 +178,7 @@ non-session branch. The normaliser now omits absent keys instead.
 | SubagentStart | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | `subagent-start` chain |
 | SubagentStop | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | `subagent-stop` chain |
 | PreCompact | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | `pre-compact.sh` |
-| PostCompact | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ | `post-compact.sh` |
+| PostCompact | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | `post-compact.sh` |
 | PreModelSwitch | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `native-event-log.sh` (Claude only) |
 | PostModelSwitch | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | `native-event-log.sh` (Claude only) |
 | Elicitation | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | _not wired_ |
@@ -206,12 +207,12 @@ Antigravity-native events with no canonical equivalent, wired anyway:
 
 | Runtime | Source | Verified |
 |---|---|---|
-| Claude Code | https://code.claude.com/docs/en/hooks | 2026-10-19 |
-| Cursor | https://cursor.com/docs/hooks | 2026-10-19 |
-| Codex | https://learn.chatgpt.com/docs/hooks | 2026-10-19 |
-| Grok Build | https://docs.x.ai/build/features/hooks | 2026-10-19 |
-| opencode | https://opencode.ai/docs/plugins/ | 2026-10-25 |
-| Antigravity CLI | https://antigravity.google/docs/hooks/ | 2026-10-19 |
+| Claude Code | https://code.claude.com/docs/en/hooks | 2026-12-06 |
+| Cursor | https://cursor.com/docs/hooks | 2026-12-06 |
+| Codex | https://learn.chatgpt.com/docs/hooks | 2026-12-06 |
+| Grok Build | https://docs.x.ai/build/features/hooks | 2026-12-06 |
+| opencode | https://opencode.ai/docs/build/plugins/server | 2026-12-06 |
+| Antigravity CLI | https://antigravity.google/docs/hooks/ | 2026-12-06 |
 
 <!-- END GENERATED: event-support -->
 
@@ -247,7 +248,7 @@ table above:
 | Cursor hook | Adapter | Why |
 |---|---|---|
 | `afterAgentResponse` | `on-agent-response.sh` | Carries `text`, the final assistant message. Cursor's `stop` payload is only `{status, loop_count}` and its transcript is not in the Claude JSONL shape, so `next_action` extraction was effectively dead on Cursor without this |
-| `beforeReadFile` | `guard-read.sh` (`failClosed: true`) | Enforces the `.env` rule in `.claude/rules/security.md`. Claude Code gets this from `deny: Read(./.env)` in settings.json; Cursor has no equivalent config, so the rule was documentation only |
+| `beforeReadFile` | `guard-read.sh` (`failClosed: true`) | Enforces the `.env` rule in `.claude/rules/security.md`. An allow is the JSON object `{"permission":"allow"}`. Silence is a deny while `failClosed` is true. Claude Code gets the same rule from `deny: Read(./.env)` in settings.json |
 | `preCompact` | `on-precompact.sh` | Supplies `context_usage_percent`, `context_tokens` and `context_window_size`. `pre-compact.sh` prefers that over its own estimate — snapshots used to be stamped `ctx=unknown%` on every runtime. The adapter returns the kit banner as `{"user_message": …}`, which Cursor shows when compaction fires; it used to go to stderr, where only the Hooks output channel saw it |
 
 **Cursor caps stop-hook reinvocation.** The per-script `loop_limit` field
@@ -275,11 +276,13 @@ where there is no session state to maintain; `afterAgentThought` fires per
 reasoning step, far below the granularity any handover needs; the Tab hooks
 cover inline completions, which never touch context state. On Claude Code: `MessageDisplay`
 (10s budget on a per-message event), `Elicitation` / `ElicitationResult` (MCP
-input, not context), and `WorktreeCreate` (see below). On opencode: the bus
-carries a `todo.updated` event, added under a new "Todo Events" heading after
-the 2026-10-19 pass, which reports the agent's own task list rather than any
-session or context state the handover records. Wiring any of these would
-add per-event cost for no handover benefit.
+input, not context), and `WorktreeCreate` (see below). On Codex: `PreModelRequest` and `PostModelRequest` are diagnostic only. Their
+output cannot change the model's context or block a request, so they are
+declined. On opencode the December 2026 server-plugin page replaced the old
+bus list. The hooks in `declined` (including `fork`, `context`, and the
+websocket hooks) are documented and unbound. `tool.execute.before` stays in
+`native_extra` because the shipped plugin still calls that V1 name. Wiring
+the declined hooks would add per-event cost for no handover benefit.
 
 ### Why `WorktreeCreate` is not wired
 
@@ -362,9 +365,11 @@ Adapters must export before calling `.claude/hooks/*`:
 **Claude Code** — open the project (settings auto-load) or install the plugin.
 
 **Cursor** — open the project in a **trusted** workspace; `.cursor/hooks.json` is
-picked up automatically and reloads on save. Cloud agents run these project
-hooks too, except `sessionStart` / `sessionEnd` / the MCP hooks, which Cursor
-defers there.
+picked up automatically and reloads on save. `sessionStart` and `sessionEnd`
+fire in the IDE and on self-hosted workers (on claim and release). They do
+not fire on managed cloud agents. `preCompact`, `stop`, and
+`beforeSubmitPrompt` do. `beforeSubmitPrompt` injects the handover digest
+once per thread, because `sessionStart` will not.
 
 **Codex** — two supported modes:
 

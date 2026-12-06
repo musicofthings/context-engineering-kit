@@ -67,12 +67,13 @@ fi
 # v4.1.0: runtime capability claims vs the vendor pages they cite.
 #
 # Run OFFLINE here. check_sync.sh is a fast, frequently-run local gate and must
-# not depend on six vendor sites being reachable. Offline the detector still
-# checks the repo's own bookkeeping: every runtime carries a `source` URL and a
-# `verified` date, has an extractor, and accounts for every documented event
-# across events + native_extra + declined. Those invariants are what make the
-# live check meaningful — an event missing from all three lists is an event
-# nobody has looked at.
+# not depend on six vendor sites being reachable. The --offline run is
+# bookkeeping only and does not prove the live pages. It checks the repo's
+# own bookkeeping: every runtime carries a `source` URL and a `verified`
+# date, has an extractor, and accounts for every documented event across
+# events + native_extra + declined. Those invariants are what make the live
+# check meaningful — an event missing from all three lists is an event
+# nobody has looked at. A green offline result is not a green vendor page.
 #
 # Exit codes are distinguished on purpose: 1 means the repo states something
 # false or inconsistent (fail), 2 means a vendor moved ahead of us and 3 means a

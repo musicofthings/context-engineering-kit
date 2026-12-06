@@ -1,9 +1,11 @@
 ---
 name: handover
-description: Generate or display a complete session handover document capturing all active task state, progress, blockers, and next actions. Run /handover before compacting, switching devices, or ending a session.
+description: "Generate or display a complete session handover document capturing all active task state, progress, blockers, and next actions. Trigger: /context-engineering-kit:handover or /handover before compacting, switching devices, or ending a session."
 user-invocable: true
 when_to_use: user mentions switching devices, ending session, or asks about current task state
 ---
+
+**Installs:** `/context-engineering-kit:handover` when this kit is a Claude Code plugin, and `/handover` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # Session Handover Generator
 

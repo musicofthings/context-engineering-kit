@@ -48,18 +48,18 @@ MAX_EVENT_NAME_LEN = 64
 #   bullets   `- ` + backticked name lines, possibly under sub-headings
 #
 # `also_keys` is a second pass over the WHOLE page, for a runtime that
-# documents some hooks outside its event list (opencode's
-# `experimental.session.compacting` is only ever shown as an object key).
+# documents some hooks outside its event list.
+#
+# opencode's December 2026 server-plugin page no longer has a bullet list
+# under `### Events`. Hook names live in `interface SessionHooks` /
+# `interface ToolHooks`, in `.hook("name")` calls, and in the V1
+# `tool.execute.before` object key. `mode: opencode_hooks` reads those.
 DOC_SHAPES: dict[str, dict] = {
     "claude": {"anchor": "## Hook events", "mode": "headings", "child_depth": 3},
     "cursor": {"anchor": "### Hook events", "mode": "headings", "child_depth": 4},
     "codex": {"anchor": "## Hooks", "mode": "headings", "child_depth": 3},
     "grok": {"anchor": "## Events", "mode": "table"},
-    "opencode": {
-        "anchor": "### Events",
-        "mode": "bullets",
-        "also_keys": r'"([a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+)"\s*:',
-    },
+    "opencode": {"anchor": "## Hooks", "mode": "opencode_hooks"},
     "antigravity": {"anchor": "## Supported events", "mode": "table"},
 }
 
@@ -194,8 +194,11 @@ def _clean_names(raw: str) -> list[str]:
     `beforeShellExecution / beforeMCPExecution` under one heading; Grok pairs
     `Stop`, `StopFailure` in one row), so split before validating.
     """
+    # "and" as well as "or": Codex documents PreModelRequest and
+    # PostModelRequest under one heading. A split that only knows "or"
+    # drops both, and the registry then cannot account for them.
     names = []
-    for token in re.split(r"[/,]| or ", raw):
+    for token in re.split(r"[/,]| or | and ", raw):
         token = token.strip().strip("`").strip()
         if token and len(token) <= MAX_EVENT_NAME_LEN and EVENT_NAME_RE.match(token):
             names.append(token)
@@ -247,6 +250,57 @@ def _from_bullets(section: list[str]) -> list[str]:
     return names
 
 
+def _interface_keys(body: str, name: str) -> list[str]:
+    """Keys of one `interface Name { ... }` block.
+
+    The block ends at the first line that is only `}`. Nested braces inside
+    the interface would truncate it; the hook-name interfaces on the
+    opencode page do not nest.
+    """
+    match = re.search(rf"interface {name} \{{", body)
+    if not match:
+        raise ExtractError(f"interface {name} not found")
+    keys: list[str] = []
+    for line in body[match.end():].splitlines():
+        if line.strip() == "}":
+            break
+        stripped = line.strip().rstrip(",")
+        quoted = re.match(r'"([^"]+)"\s*:', stripped)
+        bare = re.match(r"([A-Za-z][A-Za-z0-9.]*)\s*:", stripped)
+        if quoted:
+            keys.append(quoted.group(1))
+        elif bare:
+            keys.append(bare.group(1))
+    if not keys:
+        raise ExtractError(f"interface {name} has no keys")
+    return keys
+
+
+def _opencode_hook_names(body: str) -> list[str]:
+    """Hook names the opencode server-plugin page documents.
+
+    Three places, all required. Any one of them alone is a partial list,
+    and a partial list here reads as a clean registry.
+    """
+    if "## Hooks" not in body:
+        raise ExtractError("anchor '## Hooks' not found on the page")
+    names: list[str] = []
+    names.extend(_interface_keys(body, "SessionHooks"))
+    names.extend(_interface_keys(body, "ToolHooks"))
+    calls = re.findall(r'\.hook\(\s*"([^"]+)"', body)
+    if not calls:
+        raise ExtractError("no .hook(\"name\") calls found")
+    names.extend(calls)
+    # V1 still documents `tool.execute.before` as an object key, not a
+    # .hook() call. Only dotted keys, so a prose word cannot sneak in.
+    names.extend(
+        n
+        for n in re.findall(r'"([a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)+)"\s*:', body)
+        if EVENT_NAME_RE.match(n)
+    )
+    return names
+
+
 def extract_events(runtime: str, body: str) -> set[str]:
     """Event names the vendor page documents for `runtime`.
 
@@ -259,16 +313,19 @@ def extract_events(runtime: str, body: str) -> set[str]:
     if shape is None:
         raise ExtractError(f"no extractor declared for runtime {runtime!r}")
 
-    section = _section(body, shape["anchor"])
     mode = shape["mode"]
-    if mode == "headings":
-        names = _from_headings(section, shape["child_depth"])
-    elif mode == "table":
-        names = _from_table(section)
-    elif mode == "bullets":
-        names = _from_bullets(section)
-    else:  # pragma: no cover - DOC_SHAPES is ours
-        raise ExtractError(f"unknown extraction mode {mode!r}")
+    if mode == "opencode_hooks":
+        names = _opencode_hook_names(body)
+    else:
+        section = _section(body, shape["anchor"])
+        if mode == "headings":
+            names = _from_headings(section, shape["child_depth"])
+        elif mode == "table":
+            names = _from_table(section)
+        elif mode == "bullets":
+            names = _from_bullets(section)
+        else:  # pragma: no cover - DOC_SHAPES is ours
+            raise ExtractError(f"unknown extraction mode {mode!r}")
 
     if not names:
         raise ExtractError(f"anchor {shape['anchor']!r} found but no event names under it")

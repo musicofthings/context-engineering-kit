@@ -12,8 +12,8 @@
     "claude": {
       "display_name": "Claude Code",
       "source": "https://code.claude.com/docs/en/hooks",
-      "documented_event_total": 33,
-      "verified": "2026-10-19",
+      "documented_event_total": 34,
+      "verified": "2026-12-06",
       "payload_case": "snake",
       "supports_async": true,
       "generated_config": null,
@@ -30,6 +30,7 @@
         "UserPromptSubmit": "UserPromptSubmit",
         "UserPromptExpansion": "UserPromptExpansion",
         "PreToolUse": "PreToolUse",
+        "PreSkillShellCommand": "PreSkillShellCommand",
         "PostToolUse": "PostToolUse",
         "PostToolUseFailure": "PostToolUseFailure",
         "PostToolBatch": "PostToolBatch",
@@ -65,7 +66,7 @@
       "display_name": "Cursor",
       "source": "https://cursor.com/docs/hooks",
       "documented_event_total": 21,
-      "verified": "2026-10-19",
+      "verified": "2026-12-06",
       "payload_case": "snake",
       "supports_async": false,
       "generated_config": ".cursor/hooks.json",
@@ -106,8 +107,8 @@
     "codex": {
       "display_name": "Codex",
       "source": "https://learn.chatgpt.com/docs/hooks",
-      "documented_event_total": 12,
-      "verified": "2026-10-19",
+      "documented_event_total": 14,
+      "verified": "2026-12-06",
       "payload_case": "snake",
       "supports_async": true,
       "generated_config": ".codex/hooks.json",
@@ -137,13 +138,17 @@
         "Interrupt": "Interrupt"
       },
       "native_extra": [],
-      "declined": []
+      "declined": [
+        "PreModelRequest",
+        "PostModelRequest"
+      ],
+      "_model_request_note": "PreModelRequest and PostModelRequest are diagnostic only. Their output cannot change the model's context or block a request, so they are declined."
     },
     "grok": {
       "display_name": "Grok Build",
       "source": "https://docs.x.ai/build/features/hooks",
       "documented_event_total": 14,
-      "verified": "2026-10-19",
+      "verified": "2026-12-06",
       "payload_case": "camel",
       "supports_async": false,
       "generated_config": ".grok/hooks/cek-hooks.json",
@@ -180,62 +185,53 @@
     },
     "opencode": {
       "display_name": "opencode",
-      "source": "https://opencode.ai/docs/plugins/",
-      "documented_event_total": 29,
-      "_documented_event_total_basis": "29 = the 28 bus events listed under 'Events' on the plugins page, plus `experimental.session.compacting`, which that page documents only as a hook signature in its 'Compaction hooks' example and never lists as an event. Both surfaces count: the kit binds from both. The 28th bus event, `todo.updated`, appeared under a new 'Todo Events' heading after the 2026-10-19 pass and is declined.",
-      "verified": "2026-10-25",
+      "source": "https://opencode.ai/docs/build/plugins/server",
+      "documented_event_total": 20,
+      "_documented_event_total_basis": "20 hook names on the December 2026 server-plugin page: SessionHooks and ToolHooks interface keys, .hook(\"name\") calls (including fork, which the interface omits), and the V1 object key tool.execute.before. The old plugins-page bus list (session.created, experimental.session.compacting, todo.updated, and the rest) is not on this page.",
+      "verified": "2026-12-06",
       "payload_case": "n/a \u2014 the adapter constructs Claude-shaped snake_case JSON in cek.ts",
       "supports_async": false,
       "generated_config": null,
       "_generated_config_note": "opencode's extension surface is a JS/TS module, not a JSON hook file, so there is nothing to generate. .opencode/plugins/cek.ts is a translator with no policy; all wiring lives in .opencode/hooks/run.sh like every other adapter.",
       "plugin_entry": ".opencode/plugins/cek.ts",
       "command_prefix": "bash .opencode/hooks/run.sh ",
-      "inject": "experimental.session.compacting -> output.context.push() \u2014 the only runtime where the kit can write into the compaction prompt itself",
+      "inject": "session hook `compaction` can edit the summary transcript. .opencode/plugins/cek.ts still appends through experimental.session.compacting output.context; that plugin path is unchanged in this registry refresh.",
       "timeout_default_sec": null,
       "timeout_max_sec": {},
-      "_no_user_prompt_note": "opencode has no UserPromptSubmit equivalent: nothing documented fires between the user submitting a prompt and the model seeing it. The usage sentinel therefore runs at TURN END (session.idle) rather than turn start, so the 85%/92% thresholds are evaluated once per turn. Atomic sentinel claims make that safe.",
-      "_payload_caveat": "opencode documents its hook SIGNATURES (tool.execute.before/after, experimental.session.compacting) field-by-field, but not the payload of events delivered through the generic `event` subscriber. cek.ts reads session ids defensively across several shapes rather than assuming one.",
+      "_no_user_prompt_note": "The page documents a `prompt` admission hook (mapped as UserPromptSubmit). It can rewrite the prompt and has no typed rejection API. cek.ts does not subscribe to it yet.",
+      "_payload_caveat": "Hook names below are the December 2026 server plugin surface. .opencode/plugins/cek.ts still translates the October bus names (session.created, tool.execute.before, experimental.session.compacting). tool.execute.before stays in native_extra because that V1 key is what the shipped plugin calls; execute.before is the V2 name mapped to PreToolUse.",
       "events": {
-        "SessionStart": "session.created",
-        "SessionEnd": "session.deleted",
-        "Stop": "session.idle",
-        "StopFailure": "session.error",
-        "PreToolUse": "tool.execute.before",
-        "PostToolUse": "tool.execute.after",
-        "PreCompact": "experimental.session.compacting",
-        "PostCompact": "session.compacted"
+        "UserPromptSubmit": "prompt",
+        "PreToolUse": "execute.before",
+        "PostToolUse": "execute.after",
+        "PreCompact": "compaction"
       },
       "native_extra": [
-        "file.edited"
+        "tool.execute.before"
       ],
       "declined": [
-        "command.executed",
-        "file.watcher.updated",
-        "installation.updated",
-        "lsp.client.diagnostics",
-        "lsp.updated",
-        "message.part.removed",
-        "message.part.updated",
-        "message.removed",
-        "message.updated",
-        "permission.asked",
-        "permission.replied",
-        "server.connected",
-        "session.diff",
-        "session.status",
-        "session.updated",
-        "shell.env",
-        "todo.updated",
-        "tui.prompt.append",
-        "tui.command.execute",
-        "tui.toast.show"
+        "context",
+        "create.before",
+        "evaluate",
+        "experimental.model.resolve",
+        "experimental.ws.handshake",
+        "experimental.ws.receive",
+        "experimental.ws.send",
+        "fork",
+        "generate",
+        "http.request",
+        "http.response",
+        "model.request",
+        "retry",
+        "send",
+        "title"
       ]
     },
     "antigravity": {
       "display_name": "Antigravity CLI",
       "source": "https://antigravity.google/docs/hooks/",
       "documented_event_total": 6,
-      "verified": "2026-10-19",
+      "verified": "2026-12-06",
       "payload_case": "camel",
       "supports_async": false,
       "generated_config": ".agents/hooks.json",
@@ -259,4 +255,3 @@
     }
   }
 }
-

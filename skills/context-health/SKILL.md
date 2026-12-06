@@ -1,9 +1,11 @@
 ---
 name: context-health
-description: Run a full health check on all context engineering files. Checks CLAUDE.md freshness, session_handover.md completeness, hook wiring, session state, and git sync status. Use /context-health at session start or after switching devices.
+description: "Run a full health check on context engineering files. Checks that CLAUDE.md stays stable, session_handover.md is complete, hooks are wired, and git sync status. Trigger: /context-engineering-kit:context-health or /context-health at session start or after switching devices."
 user-invocable: true
 when_to_use: session just started, user asks if context files are up to date, after git pull
 ---
+
+**Installs:** `/context-engineering-kit:context-health` when this kit is a Claude Code plugin, and `/context-health` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # Context Health Check
 
@@ -34,8 +36,8 @@ git -C "${CLAUDE_PROJECT_DIR:-$(pwd)}" rev-parse --is-inside-work-tree 2>/dev/nu
 
 - In a git repo: check for CLAUDE.md in project dir — missing = ❌
 - **Not in a git repo**: missing CLAUDE.md = ⚠️ with note "(expected outside a project — open a project folder)"
-- If found: is the "Active work context" section populated (not template placeholders)? ✅/⚠️
-- When was it last modified? (warn if > 24 hours during active development)
+- If found: the first line should be `@AGENTS.md`, and the file should not contain an active-task or AUTO-UPDATED block. Live task state is checked on `session_handover.md` below. A missing active-work section is ✅, not a warning.
+- Do not treat a quiet `CLAUDE.md` as stale. It is supposed to stay stable.
 
 ### 2. session_handover.md
 Run: `ls -la "${CLAUDE_PROJECT_DIR:-$(pwd)}/session_handover.md" 2>/dev/null || echo "missing"`

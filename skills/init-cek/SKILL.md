@@ -1,6 +1,6 @@
 ---
 name: init-cek
-description: Bootstrap context-engineering-kit in any project folder — creates CLAUDE.md, AGENTS.md, session_handover.md, state.json, and usage config so auto-save, /handover, and context tracking work from the very first session. Run once per project.
+description: Bootstrap context-engineering-kit in any project folder — creates AGENTS.md, a stable CLAUDE.md that starts with @AGENTS.md, session_handover.md, state.json, and usage config so auto-save, /context-engineering-kit:handover, and /handover work from the first session. Run once per project.
 user-invocable: true
 argument-hint: "[project description]"
 when_to_use: user is setting up context-engineering-kit in a new project, or a project has no session_handover.md yet
@@ -8,9 +8,13 @@ when_to_use: user is setting up context-engineering-kit in a new project, or a p
 
 # CEK Project Init
 
-Run this skill when the user types `/init-cek` or `/init cek`.
+Run this skill when the user types `/context-engineering-kit:init-cek` or `/init-cek`.
+
+**Installs:** `/context-engineering-kit:init-cek` when this kit is a Claude Code plugin, and `/init-cek` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 This skill bootstraps the **context-engineering-kit (CEK) scaffolding** in the current project directory. It creates the files that CEK hooks and skills depend on, so context auto-save, `/handover`, and usage tracking work immediately — no manual setup needed.
+
+Do not create `WARP.md`. If `WARP.md` and `AGENTS.md` are both present, Warp follows `WARP.md` and misses the kit.
 
 ---
 
@@ -37,7 +41,9 @@ Note the project type from the file listing (Node, Python, Go, etc.) and any exi
 
 ## Step 2 — Create CLAUDE.md (if missing)
 
-Analyse the codebase and write a project-specific `CLAUDE.md`. Use the template at `templates/CLAUDE.md.template` as the structure, filling in real values:
+Write a short stable `CLAUDE.md`. Its first line is `@AGENTS.md`. Use `templates/CLAUDE.md.template` for the Claude-only notes under that import. Do not add an active-work or AUTO-UPDATED block. Live task state goes in `session_handover.md` in Step 3. Durable cross-runtime rules go in `AGENTS.md` in Step 2b, not here.
+
+Fill in real values:
 
 - `{{PROJECT_NAME}}` — infer from directory name, package.json, pyproject.toml, or README
 - `{{PROJECT_DESCRIPTION}}` — 1–3 sentences describing what the project does
@@ -50,9 +56,7 @@ If `CLAUDE.md` already exists and contains real content (not just template place
 
 ## Step 2b — AGENTS.md (if missing)
 
-`AGENTS.md` is the cross-runtime instruction file. Codex discovers it by that
-exact name, and other agents increasingly read it too; `CLAUDE.md` stays the
-Claude-specific adapter beside it.
+`AGENTS.md` is the cross-runtime instruction file. Codex, Cursor, OpenCode, Warp, Antigravity, and Copilot discover it by that exact name. Put durable rules here: what the project is, how to build and test it, and the conventions an agent must follow. `CLAUDE.md` only imports it and holds Claude-only notes.
 
 Rules, in order of precedence:
 

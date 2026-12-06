@@ -1,6 +1,6 @@
 {
   "name": "opencode-context-engineering-kit",
-  "version": "3.3.0",
+  "version": "4.1.0",
   "description": "Session handover, token tracking and cross-device context sync for opencode. Writes the live handover into the compaction prompt so state survives context compaction.",
   "keywords": ["opencode", "opencode-plugin", "context", "handover", "compaction", "session"],
   "license": "MIT",

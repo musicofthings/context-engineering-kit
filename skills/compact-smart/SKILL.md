@@ -1,9 +1,11 @@
 ---
 name: compact-smart
-description: Run a relevance-scored compaction that preserves the most important context. Unlike /compact which summarises everything uniformly, this retains code snippets, architecture decisions, and active task state at higher fidelity.
+description: "Run a relevance-scored compaction that preserves the most important context. Unlike /compact which summarises everything uniformly, this retains code snippets, architecture decisions, and active task state at higher fidelity. Trigger: /context-engineering-kit:compact-smart or /compact-smart."
 user-invocable: true
 when_to_use: context is above 70%, user wants to compact without losing important details
 ---
+
+**Installs:** `/context-engineering-kit:compact-smart` when this kit is a Claude Code plugin, and `/compact-smart` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # Smart Compaction — Relevance-Scored Context Preservation
 

@@ -36,12 +36,12 @@ _Loaded automatically by Claude Code from .claude/rules/_
 ## Prompt caching (Anthropic API automatic prefix caching)
 
 Claude Code automatically uses Anthropic's prompt caching on the system prompt.
-CLAUDE.md is injected as the system prompt, so the layout determines cache hit rate.
+`CLAUDE.md` is part of that prompt. Keep the whole file stable.
 
-- **Stable prefix** = first ~60% of CLAUDE.md. Never prepend dynamic content here.
-- **Dynamic suffix** = "Active work context" section at the bottom. Only this changes.
+- Do not append task state, timestamps, or a branch name to `CLAUDE.md`. Live state is `session_handover.md`.
+- The first line of `CLAUDE.md` is `@AGENTS.md`. Durable rules belong in `AGENTS.md`.
 - A cache hit saves ~85% of input token cost and significantly reduces latency.
-- A cache miss occurs when the stable prefix changes — avoid editing the top half mid-session.
-- After `/compact-smart`, CLAUDE.md is re-loaded. If the prefix changed, the cache breaks.
+- A cache miss occurs when this file changes — avoid editing it mid-session.
+- After `/compact-smart`, Claude re-reads `CLAUDE.md` from disk. A stable file is a cache hit.
 - Check `.claude/session/instructions-loaded.jsonl` and `state.json:instructions_compact_reloads`
   to diagnose repeated cache misses.

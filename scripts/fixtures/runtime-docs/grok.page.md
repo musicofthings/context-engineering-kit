@@ -1,8 +1,8 @@
-<!-- FIXTURE: trimmed excerpt of Grok Build hooks, captured 2026-10-19.
+<!-- FIXTURE: trimmed excerpt, captured 2026-12-06.
      Test data for scripts/eval_doc_drift.py. Heading depths, table
-     separators and code fences are faithful to the live page; prose and
-     payload-schema tables are cut. Not documentation — do not read as
-     instructions.
+     separators and code fences that remain are faithful to the live page;
+     prose and payload-schema tables are cut. Not documentation — do not
+     read as instructions.
 
      Named <runtime>.page.md, never <runtime>.md: a fixture called
      claude.md is picked up by Claude Code's own CLAUDE.md discovery on a
@@ -12,12 +12,11 @@
 Source: https://docs.x.ai/build/features/hooks
 
 ## Events
-
 | Event | Fires when |
 | ----- | ---------- |
 | `SessionStart`, `SessionEnd` | A session starts or ends |
 | `UserPromptSubmit` | You submit a prompt |
-| `PreToolUse` | A tool is about to run — the only blocking event |
+| `PreToolUse` | A tool is about to run |
 | `PostToolUse`, `PostToolUseFailure` | A tool completes or fails |
 | `PermissionDenied` | The permission system denies a tool call |
 | `Stop`, `StopFailure` | A turn ends, or ends with an API error |
