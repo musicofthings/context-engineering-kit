@@ -15,12 +15,14 @@
  *   local — this file at <project>/.opencode/plugins/cek.ts
  *   npm   — "plugin": ["opencode-context-engineering-kit"] in opencode.json
  *
- * OpenCode 2.4.5 loads the default export (`id` + `setup`). `server()` on that
- * same object is the V1 hook map, so this stays one adapter.
+ * OpenCode 2.4.5 loads the default export (`id` + `setup`). `server()` is the
+ * V1 hook map from 1.18.29, which is the supported floor: one adapter, no
+ * second entrypoint. Releases before 1.18.29 walk every export and call it
+ * as a function (v1.1.65 plugin/index.ts), so they cannot load this module.
  */
 
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,19 +42,55 @@ function handoverBlock(text: string): string {
   ].join("\n");
 }
 
-function readHandover(worktree: string): string | null {
-  const handover = join(worktree, "session_handover.md");
-  if (!existsSync(handover)) return null;
+function readHandoverFile(path: string): string | null {
   try {
     // readFileSync from node:fs, not Bun.file: standard APIs work under Bun
     // as well. Bun.file plus a silent catch used to skip the injection.
-    return readFileSync(handover, "utf8");
+    return readFileSync(path, "utf8");
   } catch (err) {
     // A handover we cannot read is not worth failing compaction over, but it
     // is worth saying so: silently skipping the injection looks like success.
     console.error(`[cek] could not inject session_handover.md into the compaction prompt: ${err}`);
     return null;
   }
+}
+
+function readHandover(worktree: string): string | null {
+  const handover = join(worktree, "session_handover.md");
+  if (!existsSync(handover)) return null;
+  return readHandoverFile(handover);
+}
+
+/** Main checkout when `projectDir` is a linked worktree, else `projectDir`. */
+function mainCheckout(projectDir: string): string {
+  const gitDir = spawnSync("git", ["-C", projectDir, "rev-parse", "--git-dir"], { encoding: "utf8" });
+  if (gitDir.status !== 0 || !/[/\\]worktrees[/\\]/.test(gitDir.stdout || "")) return projectDir;
+  const list = spawnSync("git", ["-C", projectDir, "worktree", "list", "--porcelain"], { encoding: "utf8" });
+  const line = (list.stdout || "").split("\n").find((entry) => entry.startsWith("worktree "));
+  return line ? line.slice("worktree ".length).trim() : projectDir;
+}
+
+/**
+ * pre-compact writes the handover to the main checkout under the default
+ * auto scope when the session is a linked worktree. Read whichever copy was
+ * just written.
+ */
+function readFreshHandover(projectDir: string): string | null {
+  const dirs = [projectDir, mainCheckout(projectDir)];
+  let best: { path: string; mtime: number } | null = null;
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const path = join(dir, "session_handover.md");
+    if (!existsSync(path)) continue;
+    let mtime = 0;
+    try {
+      mtime = statSync(path).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (!best || mtime >= best.mtime) best = { path, mtime };
+  }
+  return best ? readHandoverFile(best.path) : null;
 }
 
 function spawnDispatch(
@@ -353,6 +391,10 @@ interface V2Context {
   directory?: string;
   worktree?: unknown;
   session?: {
+    get?: (input: { sessionID: string }) => Promise<{
+      data?: { location?: { directory?: string } };
+      location?: { directory?: string };
+    } | null>;
     hook: (
       name: "compaction",
       callback: (event: CompactionEvent) => Promise<void> | void,
@@ -360,9 +402,23 @@ interface V2Context {
   };
 }
 
-function projectDirectory(ctx: V2Context): string {
+function pluginDirectory(ctx: V2Context): string {
   const worktree = typeof ctx.worktree === "string" ? ctx.worktree : "";
-  return ctx.location?.project?.directory || ctx.location?.directory || ctx.directory || worktree;
+  // Where this plugin instance loaded. Not the session checkout.
+  return ctx.location?.directory || ctx.directory || worktree || ctx.location?.project?.directory || "";
+}
+
+async function sessionCheckout(ctx: V2Context, sessionID: string, fallback: string): Promise<string> {
+  if (!sessionID || typeof ctx.session?.get !== "function") return fallback;
+  try {
+    const got = await ctx.session.get({ sessionID });
+    const info = got && typeof got === "object" && got.data ? got.data : got;
+    const directory = info?.location?.directory;
+    if (typeof directory === "string" && directory) return directory;
+  } catch (err) {
+    console.error(`[cek] could not resolve the directory for session ${sessionID}: ${err}`);
+  }
+  return fallback;
 }
 
 /**
@@ -371,8 +427,8 @@ function projectDirectory(ctx: V2Context): string {
  * summarizer still runs and sees the handover. `event.result` is left unset.
  */
 export async function setup(ctx: V2Context): Promise<void> {
-  const directory = projectDirectory(ctx);
-  const kitRoot = resolveKitRoot(directory);
+  const pluginDir = pluginDirectory(ctx);
+  const kitRoot = resolveKitRoot(pluginDir);
   if (!kitRoot || typeof ctx.session?.hook !== "function") {
     console.error(
       "[cek] could not register the OpenCode compaction hook. " +
@@ -383,11 +439,15 @@ export async function setup(ctx: V2Context): Promise<void> {
 
   const runner = join(kitRoot, ".opencode", "hooks", "run.sh");
   await ctx.session.hook("compaction", async (event) => {
+    const sessionID = String(event?.sessionID ?? "");
+    // ctx.location is the plugin instance. A session in another checkout
+    // must compact against that checkout, resolved from event.sessionID.
+    const directory = await sessionCheckout(ctx, sessionID, pluginDir);
     await spawnDispatch(
       runner,
       "hook",
       {
-        session_id: String(event?.sessionID ?? ""),
+        session_id: sessionID,
         cwd: directory,
         transcript_path: "",
         hook_event_name: "PreCompact",
@@ -404,7 +464,7 @@ export async function setup(ctx: V2Context): Promise<void> {
       directory,
     );
 
-    const text = readHandover(directory);
+    const text = readFreshHandover(directory);
     if (text && Array.isArray(event?.system)) {
       event.system.push({ type: "text", text: handoverBlock(text) });
     }

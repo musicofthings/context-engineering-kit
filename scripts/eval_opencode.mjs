@@ -21,6 +21,10 @@
  * system text part and must not set `event.result`, which skips the model.
  * The host appends its own summary prompt after the hook, so this is still
  * the only adapter that writes the handover into the summarizer request.
+ *
+ * Supported floor is OpenCode 1.18.29 (object entry with server()). Releases
+ * before that walk every export and call it as a function, which this module
+ * is not. There is no second entrypoint for those releases.
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from "node:fs";
@@ -98,8 +102,10 @@ const OPENCODE_VERSION = "2.4.5";
 pluginModule.OPENCODE_VERSION === OPENCODE_VERSION
   ? ok(`recorded OpenCode ${OPENCODE_VERSION}`)
   : bad("opencode version", String(pluginModule.OPENCODE_VERSION));
-pluginModule.default?.id === "context-engineering-kit" && typeof pluginModule.default.setup === "function"
-  ? ok("one adapter: default export is the v2 definition")
+pluginModule.default?.id === "context-engineering-kit" &&
+typeof pluginModule.default.setup === "function" &&
+typeof pluginModule.default !== "function"
+  ? ok("one adapter: OpenCode 1.18.29+ object entry (pre-1.18.29 loader unsupported)")
   : bad("default export", JSON.stringify(pluginModule.default && pluginModule.default.id));
 
 const SB = sandbox();
@@ -206,8 +212,45 @@ rmSync(SB2, { recursive: true, force: true });
 
 const viaServer = await pluginModule.default.server({ $: makeShell(), directory: SB, worktree: SB });
 typeof viaServer["experimental.session.compacting"] === "function"
-  ? ok("server() keeps the v1 compaction hook on the same adapter")
+  ? ok("server() keeps the v1 compaction hook on the same adapter (1.18.29+)")
   : bad("server()", "missing experimental.session.compacting");
+
+// 8c. session checkout wins over the plugin instance directory
+const mainRepo = sandbox();
+const sessionDir = mkdtempSync(join(tmpdir(), "cek-oc-wt-"));
+const added = spawnSync("git", ["-C", mainRepo, "worktree", "add", "-q", "-b", "cek-session-wt", sessionDir]);
+if (added.status !== 0) {
+  bad("session worktree", (added.stderr || "").toString());
+} else {
+  let sessionHook = null;
+  await setup({
+    location: { directory: mainRepo, project: { directory: mainRepo } },
+    session: {
+      hook(name, cb) {
+        if (name !== "compaction") throw new Error(`unexpected hook ${name}`);
+        sessionHook = cb;
+      },
+      async get(input) {
+        if (input.sessionID !== "oc-wt") throw new Error(`unexpected session ${input.sessionID}`);
+        return { data: { location: { directory: sessionDir } } };
+      },
+    },
+  });
+  const sessionEvent = { sessionID: "oc-wt", system: [], messages: [] };
+  await sessionHook(sessionEvent);
+  const written = existsSync(join(mainRepo, "session_handover.md"))
+    ? readFileSync(join(mainRepo, "session_handover.md"), "utf8")
+    : "";
+  /cek-session-wt/.test(written) && /cek-session-wt/.test(sessionEvent.system[0]?.text || "")
+    ? ok("compaction follows the session checkout, not the plugin directory")
+    : bad("session directory", written.slice(0, 180));
+  sessionEvent.result === undefined && sessionEvent.prompt === undefined
+    ? ok("session-checkout compaction still leaves the summarizer in place")
+    : bad("session replacement", "result or prompt was set");
+}
+spawnSync("git", ["-C", mainRepo, "worktree", "remove", "--force", sessionDir]);
+rmSync(sessionDir, { recursive: true, force: true });
+rmSync(mainRepo, { recursive: true, force: true });
 
 // 9. session.error -> stop-failure with the real field names
 calls.length = 0;
