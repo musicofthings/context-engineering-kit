@@ -13,6 +13,14 @@
  * both. Treat a green run as "the mapping is right", not "verified on Bun".
  *
  * Run:  node --experimental-strip-types scripts/eval_opencode.mjs
+ *
+ * Compaction retested against OpenCode 2.4.5 (anomalyco/opencode, 4 Dec 2026).
+ * V1 `experimental.session.compacting` still appends `output.context` and must
+ * not set `output.prompt` (that replaces the summarizer and then ignores
+ * context). V2 does not fire that key. `session.hook("compaction")` appends a
+ * system text part and must not set `event.result`, which skips the model.
+ * The host appends its own summary prompt after the hook, so this is still
+ * the only adapter that writes the handover into the summarizer request.
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from "node:fs";
@@ -82,7 +90,17 @@ let pass = 0, fail = 0;
 const ok = (m) => { console.log(`  PASS  ${m}`); pass++; };
 const bad = (m, d) => { console.log(`  FAIL  ${m} — ${d}`); fail++; };
 
-const { ContextEngineeringKit } = await import(join(KIT, ".opencode/plugins/cek.ts"));
+const pluginModule = await import(join(KIT, ".opencode/plugins/cek.ts"));
+const { ContextEngineeringKit, setup } = pluginModule;
+
+// Recorded against the OpenCode release the compact path was retested on.
+const OPENCODE_VERSION = "2.4.5";
+pluginModule.OPENCODE_VERSION === OPENCODE_VERSION
+  ? ok(`recorded OpenCode ${OPENCODE_VERSION}`)
+  : bad("opencode version", String(pluginModule.OPENCODE_VERSION));
+pluginModule.default?.id === "context-engineering-kit" && typeof pluginModule.default.setup === "function"
+  ? ok("one adapter: default export is the v2 definition")
+  : bad("default export", JSON.stringify(pluginModule.default && pluginModule.default.id));
 
 const SB = sandbox();
 const plugin = await ContextEngineeringKit({ $: makeShell(), directory: SB, worktree: SB });
@@ -155,6 +173,41 @@ out.context.length === 1 && /Session handover/.test(out.context[0])
 out.prompt === undefined
   ? ok("output.prompt left alone (does not hijack compaction)")
   : bad("output.prompt", "was overwritten");
+
+// 8b. OpenCode 2.4.5 compaction hook appends system text and leaves the summarizer in place
+const SB2 = sandbox();
+let registered = null;
+await setup({
+  location: { directory: SB2, project: { directory: SB2 } },
+  session: {
+    hook(name, cb) {
+      if (name !== "compaction") throw new Error(`unexpected hook ${name}`);
+      registered = cb;
+    },
+  },
+});
+if (typeof registered !== "function") {
+  bad("v2 compaction hook", "not registered");
+} else {
+  ok("v2 session.hook('compaction') registered");
+  const event = { sessionID: "oc-2", system: [], messages: [] };
+  await registered(event);
+  existsSync(join(SB2, "session_handover.md"))
+    ? ok("v2 compaction wrote session_handover.md first")
+    : bad("v2 pre-compact", "no handover written");
+  event.system.length === 1 && event.system[0].type === "text" && /Session handover/.test(event.system[0].text)
+    ? ok("handover appended as system text for the summarizer")
+    : bad("v2 system append", JSON.stringify(event.system).slice(0, 160));
+  event.result === undefined && event.prompt === undefined
+    ? ok("summarizer left in place (result and prompt unset)")
+    : bad("v2 replacement", JSON.stringify({ result: event.result, prompt: event.prompt }));
+}
+rmSync(SB2, { recursive: true, force: true });
+
+const viaServer = await pluginModule.default.server({ $: makeShell(), directory: SB, worktree: SB });
+typeof viaServer["experimental.session.compacting"] === "function"
+  ? ok("server() keeps the v1 compaction hook on the same adapter")
+  : bad("server()", "missing experimental.session.compacting");
 
 // 9. session.error -> stop-failure with the real field names
 calls.length = 0;

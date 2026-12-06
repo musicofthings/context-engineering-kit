@@ -14,13 +14,81 @@
  * Install:
  *   local — this file at <project>/.opencode/plugins/cek.ts
  *   npm   — "plugin": ["opencode-context-engineering-kit"] in opencode.json
+ *
+ * OpenCode 2.4.5 loads the default export (`id` + `setup`). `server()` on that
+ * same object is the V1 hook map, so this stays one adapter.
  */
 
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 type ShellResult = { exitCode: number; stdout: Buffer; stderr: Buffer };
+
+/** OpenCode release the compaction hook was retested against (4 Dec 2026). */
+export const OPENCODE_VERSION = "2.4.5";
+
+function handoverBlock(text: string): string {
+  return [
+    "## Session handover (context-engineering-kit)",
+    "",
+    "State written at compaction time. Carry the active task, the next",
+    "action and the architecture decisions into the continuation.",
+    "",
+    text,
+  ].join("\n");
+}
+
+function readHandover(worktree: string): string | null {
+  const handover = join(worktree, "session_handover.md");
+  if (!existsSync(handover)) return null;
+  try {
+    // readFileSync from node:fs, not Bun.file: standard APIs work under Bun
+    // as well. Bun.file plus a silent catch used to skip the injection.
+    return readFileSync(handover, "utf8");
+  } catch (err) {
+    // A handover we cannot read is not worth failing compaction over, but it
+    // is worth saying so: silently skipping the injection looks like success.
+    console.error(`[cek] could not inject session_handover.md into the compaction prompt: ${err}`);
+    return null;
+  }
+}
+
+function spawnDispatch(
+  runner: string,
+  action: string,
+  payload: Record<string, unknown>,
+  hookScript: string | undefined,
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+): Promise<ShellResult> {
+  const args = hookScript ? [runner, action, hookScript] : [runner, action];
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result: ShellResult) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    const child = spawn("bash", args, { cwd, env });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout?.on("data", (chunk) => out.push(Buffer.from(chunk)));
+    child.stderr?.on("data", (chunk) => err.push(Buffer.from(chunk)));
+    child.on("error", (error) => {
+      finish({ exitCode: 1, stdout: Buffer.alloc(0), stderr: Buffer.from(String(error)) });
+    });
+    child.on("close", (code) => {
+      finish({
+        exitCode: code ?? 0,
+        stdout: out.length ? Buffer.concat(out) : Buffer.alloc(0),
+        stderr: err.length ? Buffer.concat(err) : Buffer.alloc(0),
+      });
+    });
+    child.stdin?.end(JSON.stringify(payload));
+  });
+}
 
 // Structural, not exhaustive. The precise types ship in @opencode-ai/plugin;
 // declaring them by hand here would be a second place to get them wrong, and
@@ -259,38 +327,94 @@ export const ContextEngineeringKit = async (ctx: PluginContext) => {
      * `output.prompt` is deliberately NOT set: assigning it replaces opencode's
      * entire compaction prompt and `output.context` is then ignored. Replacing
      * a runtime's summarisation strategy wholesale is not this kit's business.
+     * OpenCode 2.4.5 no longer fires this key. `setup` below registers
+     * `session.hook("compaction")` on the same adapter and appends a system
+     * text part instead. `event.result` stays unset there: setting it skips
+     * the summarizer, which is the replacement this hook refuses.
      */
     "experimental.session.compacting": async (_input: any, output: any) => {
       await dispatch("hook", base({ hook_event_name: "PreCompact", trigger: "auto" }), "pre-compact.sh");
 
-      const handover = join(worktree, "session_handover.md");
-      if (existsSync(handover) && Array.isArray(output?.context)) {
-        try {
-          // readFileSync from node:fs, not Bun.file: standard APIs work under
-          // Bun as well, Bun-only ones work nowhere else. The first draft used
-          // Bun.file here and the silent catch below turned that into "the
-          // handover is simply never injected" — the failure mode that looks
-          // exactly like success.
-          const text = readFileSync(handover, "utf8");
-          output.context.push(
-            [
-              "## Session handover (context-engineering-kit)",
-              "",
-              "State written at compaction time. Carry the active task, the next",
-              "action and the architecture decisions into the continuation.",
-              "",
-              text,
-            ].join("\n"),
-          );
-        } catch (err) {
-          // A handover we cannot read is not worth failing compaction over,
-          // but it IS worth saying so: silently skipping the injection leaves
-          // the user believing their state made it into the continuation.
-          console.error(`[cek] could not inject session_handover.md into the compaction prompt: ${err}`);
-        }
-      }
+      const text = readHandover(worktree);
+      if (text && Array.isArray(output?.context)) output.context.push(handoverBlock(text));
     },
   };
 };
 
-export default ContextEngineeringKit;
+interface CompactionEvent {
+  sessionID?: string;
+  system?: Array<{ type?: string; text?: string }>;
+  result?: unknown;
+  prompt?: unknown;
+}
+
+interface V2Context {
+  location?: { directory?: string; project?: { directory?: string } };
+  directory?: string;
+  worktree?: unknown;
+  session?: {
+    hook: (
+      name: "compaction",
+      callback: (event: CompactionEvent) => Promise<void> | void,
+    ) => Promise<unknown> | unknown;
+  };
+}
+
+function projectDirectory(ctx: V2Context): string {
+  const worktree = typeof ctx.worktree === "string" ? ctx.worktree : "";
+  return ctx.location?.project?.directory || ctx.location?.directory || ctx.directory || worktree;
+}
+
+/**
+ * OpenCode 2.4.5 entry. Appends the handover to the compaction request's
+ * system parts. The host adds its summary prompt after this hook, so the
+ * summarizer still runs and sees the handover. `event.result` is left unset.
+ */
+export async function setup(ctx: V2Context): Promise<void> {
+  const directory = projectDirectory(ctx);
+  const kitRoot = resolveKitRoot(directory);
+  if (!kitRoot || typeof ctx.session?.hook !== "function") {
+    console.error(
+      "[cek] could not register the OpenCode compaction hook. " +
+        "Set CEK_ROOT to the kit directory. Context preservation is INACTIVE.",
+    );
+    return;
+  }
+
+  const runner = join(kitRoot, ".opencode", "hooks", "run.sh");
+  await ctx.session.hook("compaction", async (event) => {
+    await spawnDispatch(
+      runner,
+      "hook",
+      {
+        session_id: String(event?.sessionID ?? ""),
+        cwd: directory,
+        transcript_path: "",
+        hook_event_name: "PreCompact",
+        trigger: "auto",
+      },
+      "pre-compact.sh",
+      {
+        ...process.env,
+        CEK_RUNTIME: "opencode",
+        CEK_ROOT: kitRoot,
+        CLAUDE_PROJECT_DIR: directory,
+        CLAUDE_PLUGIN_ROOT: kitRoot,
+      },
+      directory,
+    );
+
+    const text = readHandover(directory);
+    if (text && Array.isArray(event?.system)) {
+      event.system.push({ type: "text", text: handoverBlock(text) });
+    }
+  });
+}
+
+export default {
+  id: "context-engineering-kit",
+  setup,
+  async server(ctx: PluginContext) {
+    return ContextEngineeringKit(ctx);
+  },
+};
