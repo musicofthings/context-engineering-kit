@@ -62,7 +62,7 @@ chmod +x "$PLUGIN_ROOT/.agents/hooks/run.sh" "$PLUGIN_ROOT/.claude/hooks/"*.sh "
 head_ "Sandbox project setup"
 mkdir -p "$PROJECT/nested/sub/dir"
 (
-  cd "$PROJECT"
+  cd "$PROJECT" || exit
   git init -q
   git config user.name "Eval User"
   git config user.email "eval@example.com"
@@ -88,7 +88,7 @@ print(json.dumps({
 }))")
 
 DENY_OUT=$(printf '%s' "$DANGEROUS_PAYLOAD" | (
-  cd "$PROJECT/nested/sub/dir"
+  cd "$PROJECT/nested/sub/dir" || exit
   env CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$PLUGIN_ROOT/.agents/hooks/run.sh" hook guard-dangerous.sh 2>/dev/null
 ))
 
@@ -111,7 +111,7 @@ print(json.dumps({
 }))")
 
 ALLOW_OUT=$(printf '%s' "$SAFE_PAYLOAD" | (
-  cd "$PROJECT/nested/sub/dir"
+  cd "$PROJECT/nested/sub/dir" || exit
   env CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$PLUGIN_ROOT/.agents/hooks/run.sh" hook guard-dangerous.sh 2>/dev/null
 ))
 
@@ -132,7 +132,7 @@ print(json.dumps({
 }))")
 
 SS_OUT=$(printf '%s' "$SESSION_PAYLOAD" | (
-  cd "$PROJECT/nested/sub/dir"
+  cd "$PROJECT/nested/sub/dir" || exit
   env CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$PLUGIN_ROOT/.agents/hooks/run.sh" session-start 2>/dev/null
 ))
 
@@ -146,7 +146,7 @@ fi
 # The normaliser used to write a JSON null there, which reached bash as the
 # string "None" and tripped `[ "$inv_num" -eq 0 ]`.
 INV_ERR=$(printf '%s' "$SESSION_PAYLOAD" | (
-  cd "$PROJECT/nested/sub/dir"
+  cd "$PROJECT/nested/sub/dir" || exit
   env CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$PLUGIN_ROOT/.agents/hooks/run.sh" pre-invocation 2>&1 >/dev/null
 ))
 
@@ -166,7 +166,7 @@ print(json.dumps({
 }))")
 
 INV_OUT=$(printf '%s' "$INV0_PAYLOAD" | (
-  cd "$PROJECT/nested/sub/dir"
+  cd "$PROJECT/nested/sub/dir" || exit
   env CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$PLUGIN_ROOT/.agents/hooks/run.sh" pre-invocation 2>/dev/null
 ))
 
@@ -178,7 +178,7 @@ fi
 
 # Test 3d: Stop cleanly returns {}
 STOP_OUT=$(printf '%s' "$INV0_PAYLOAD" | (
-  cd "$PROJECT/nested/sub/dir"
+  cd "$PROJECT/nested/sub/dir" || exit
   env CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$PLUGIN_ROOT/.agents/hooks/run.sh" stop 2>/dev/null
 ))
 
