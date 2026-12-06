@@ -66,8 +66,11 @@ run_pipe() {
 
 case "$ACTION" in
   session-start)
-    printf '%s' "$INPUT" | cek_run_hook session-start.sh || true
-    cek_run_hook morning-brief-auto.sh </dev/null || true
+    # Side effects only. Grok Terminal UI ignores stdout on passive events;
+    # the digest is still the SessionStart payload, not the handover file.
+    printf '%s' "$INPUT" | cek_run_hook session-start.sh >/dev/null || true
+    cek_run_hook morning-brief-auto.sh </dev/null >/dev/null || true
+    bash "$CEK_SCRIPTS_DIR/handover_digest.sh" || true
     ;;
   stop)
     # Grok Stop can block agent exit — keep this fail-open and fast.

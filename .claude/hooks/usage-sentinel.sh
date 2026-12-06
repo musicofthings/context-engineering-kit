@@ -23,6 +23,23 @@ if [ -f "$PLUGIN_SETTINGS" ]; then
   [ "$FEATURE_ON" = "false" ] && exit 0
 fi
 
+# The 5-hour window and ccusage are Claude's. Cursor, Codex, Copilot, and
+# Grok Build do not expose a quota this kit can read, so this hook must not
+# invent one and must not fire the 85%/92% handover off that clock.
+# Cursor's 85%/92% write is preCompact (pre-compact.sh), which receives
+# context_usage_percent. Thresholds stay in config/usage_budget.json and
+# config/model_thresholds.json.
+# CEK_HOST_HINT_STRICT ignores ambient IDE variables. Adapters export
+# CEK_RUNTIME; a direct Claude invocation leaves it unset and keeps the clock.
+# Antigravity is not in this list: PreInvocation remains its usage check.
+_HINT="$PLUGIN_ROOT/scripts/cek_host_hint.sh"
+if [ -f "$_HINT" ]; then
+  _host=$(CEK_HOST_HINT_STRICT=1 bash "$_HINT" 2>/dev/null | sed -n 's/^host=//p' || true)
+  case "$_host" in
+    cursor|codex|copilot|grok) exit 0 ;;
+  esac
+fi
+
 TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 NOW=$(date +%s)
 

@@ -7,6 +7,22 @@ when_to_use: context usage is high, tokens are running out, before starting a la
 
 **Installs:** `/context-engineering-kit:token-status` when this kit is a Claude Code plugin, and `/token-status` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
+## Host hint
+
+Run this before reporting usage or a subscription window:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT:-.}/scripts/cek_host_hint.sh"
+```
+
+Read `host`, `quota`, and `line`.
+
+When `line` is present (`quota=unseen`), print that line and stop. That is the whole answer on Cursor, Codex, Copilot, and Grok Build. Do not estimate a Claude Pro 5-hour window, do not run ccusage, and do not invent a percentage of a quota this kit cannot see. The host's own meter is authoritative.
+
+The 85% and 92% handover triggers stay in `config/model_thresholds.json` (`context_thresholds`) and `config/usage_budget.json` (`thresholds`). They run only where the host reports a context percentage: Cursor `preCompact`, and the Claude usage sentinel on Claude Code. They do not run off a synthesized quota clock on the hosts above.
+
+When `quota=claude`, continue with the sections below. Those numbers are Claude Code's window and ccusage.
+
 # Token Status v2.2 — Context + Usage Monitor
 
 ## 1. Context Window

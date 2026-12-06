@@ -232,6 +232,37 @@ LAST_UPDATED=$(jq -r '.last_updated // "unknown"' "$STATE_FILE" 2>/dev/null || e
 COMPACT_COUNT=$(jq -r '.compact_count // 0' "$STATE_FILE" 2>/dev/null || echo "0")
 # SUB_TYPE / WINDOW_MINUTES were already loaded above for the window calc.
 
+# Three fields only. The handover file stays on disk.
+DIGEST=$(bash "${CLAUDE_PLUGIN_ROOT:-$PROJECT_DIR}/scripts/handover_digest.sh" 2>/dev/null || true)
+if [ -z "$DIGEST" ]; then
+  DIGEST=$(printf 'Active task: %s\nNext action: %s\nBranch: %s\n' \
+    "$ACTIVE_TASK" "$NEXT_ACTION" "$GIT_BRANCH")
+fi
+
+# Adapters export CEK_RUNTIME. Strict mode ignores ambient IDE variables so a
+# Claude session is not reclassified just because the shell also has them.
+QUOTA_LINE=""
+_HINT="${CLAUDE_PLUGIN_ROOT:-$PROJECT_DIR}/scripts/cek_host_hint.sh"
+if [ -f "$_HINT" ]; then
+  _hint_out=$(CEK_HOST_HINT_STRICT=1 bash "$_HINT" 2>/dev/null || true)
+  _quota=$(printf '%s\n' "$_hint_out" | sed -n 's/^quota=//p')
+  if [ "$_quota" = "unseen" ]; then
+    QUOTA_LINE=$(printf '%s\n' "$_hint_out" | sed -n 's/^line=//p')
+  fi
+fi
+if [ -n "$QUOTA_LINE" ]; then
+  PLAN_LINE="$QUOTA_LINE"
+  THRESHOLD_BLOCK="85% / 92% write session_handover.md only when this host reports a context percentage (Cursor preCompact). This kit does not keep a quota clock here."
+else
+  PLAN_LINE="📊 Plan         : $SUB_TYPE (${WINDOW_MINUTES}min window)"
+  THRESHOLD_BLOCK="── Usage thresholds (auto-save executes, not model-only) ────
+70% → warning injected
+80% → save reminder injected
+85% → WRITE session_handover.md (+ optional session-sync)
+92% → critical WRITE + urgent notice
+Subagents mid-flight → count preserved (grace); snapshot before window reset"
+fi
+
 # Nearly every hook in this kit parses JSON with jq — without it the kit
 # silently no-ops (state never updates, usage warnings never fire) and the
 # dangerous-command guard runs blind. Say so loudly instead of degrading
@@ -256,22 +287,16 @@ $JQ_WARNING
 🔄 Dirty files  : $GIT_DIRTY
 📦 Compactions  : $COMPACT_COUNT this project
 ⏱  Session start: $TIMESTAMP
-📊 Plan         : $SUB_TYPE (${WINDOW_MINUTES}min window)
+$PLAN_LINE
 📚 API docs     : $DOCS_STATUS
 🔑 Session      : ${SESSION_ID:-unknown} (${SESSION_SOURCE})$([ "$IN_WORKTREE" = true ] && echo " ⚠ worktree cwd — resume only from this dir")
 
-── Last session ─────────────────────────────────────────────
-Task   : $ACTIVE_TASK
+── Handover digest (session_handover.md stays on disk) ──
+$DIGEST
 Phase  : $PHASE
-Next   : $NEXT_ACTION
 Saved  : $LAST_UPDATED
 
-── Usage thresholds (auto-save executes, not model-only) ────
-70% → warning injected
-80% → save reminder injected
-85% → WRITE session_handover.md (+ optional session-sync)
-92% → critical WRITE + urgent notice
-Subagents mid-flight → count preserved (grace); snapshot before window reset
+$THRESHOLD_BLOCK
 
 ── Quick commands ────────────────────────────────────────────
 /handover        Full task state + manual state.json update

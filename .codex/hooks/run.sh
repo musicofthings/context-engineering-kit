@@ -55,6 +55,8 @@ run_pipe() {
 case "$ACTION" in
   session-start)
     preserve_decision pipe_hook session-start.sh
+    # After session-start.sh has written state. Three fields, not the file.
+    bash "$CEK_SCRIPTS_DIR/handover_digest.sh" || true
     preserve_decision cek_run_hook morning-brief-auto.sh </dev/null
     ;;
   stop)

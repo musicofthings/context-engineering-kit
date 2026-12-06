@@ -54,6 +54,9 @@ head_ "SessionStart"
 fire session-start.sh "{$BASE,\"source\":\"startup\",\"hook_event_name\":\"SessionStart\"}"
 [ "$RC" -eq 0 ] && ok "session-start.sh exit 0" || bad "session-start.sh exit 0" "rc=$RC $ERR"
 echo "$OUT" | grep -q "context-engineering-kit v" && ok "banner injected" || bad "banner injected" "no banner"
+echo "$OUT" | grep -q "^Active task:" && ok "session-start includes handover digest" || bad "handover digest" "missing Active task"
+echo "$OUT" | grep -q "^Next action:" && ok "digest has next action" || bad "digest next action" "missing"
+echo "$OUT" | grep -q "^Branch:" && ok "digest has branch" || bad "digest branch" "missing"
 [ -f "$STATE" ] && ok "state.json created" || bad "state.json created" "missing"
 [ "$(jqs '.session_id')" = "$SID" ] && ok "session_id recorded from stdin" || bad "session_id recorded" "got '$(jqs '.session_id')'"
 [ -n "$(jqs '.session_start_time')" ] && ok "session_start_time set" || bad "session_start_time set" "empty"
@@ -86,6 +89,52 @@ echo "$OUT" | grep -qi "critical" && ok "95% triggers CRITICAL branch" || bad "9
 cp "$SANDBOX/session_handover.md" "$SANDBOX/.ho.before"
 fire usage-sentinel.sh "{$BASE,\"prompt\":\"hi again\",\"hook_event_name\":\"UserPromptSubmit\"}"
 [ -z "$OUT" ] && ok "second fire de-duped (no repeat save)" || bad "second fire de-duped" "re-emitted"
+
+# Claude clock must not run when the adapter names Cursor. Drop the claim
+# files first so a regression would save again.
+head_ "usage-sentinel — Claude quota is not Cursor's"
+rm -f "$SANDBOX/.claude/session/.sentinel_warn" \
+      "$SANDBOX/.claude/session/.sentinel_presave" \
+      "$SANDBOX/.claude/session/.sentinel_save" \
+      "$SANDBOX/.claude/session/.sentinel_critical" \
+      "$SANDBOX/.claude/session/.sentinel_warn.claim" \
+      "$SANDBOX/.claude/session/.sentinel_presave.claim" \
+      "$SANDBOX/.claude/session/.sentinel_save.claim" \
+      "$SANDBOX/.claude/session/.sentinel_critical.claim"
+HO_BEFORE=$(wc -c < "$SANDBOX/session_handover.md" | tr -d ' ')
+OUT=$(printf '%s' "{$BASE,\"prompt\":\"cursor quota\"}" | CEK_RUNTIME=cursor bash "$KIT/.claude/hooks/usage-sentinel.sh" 2>"$SANDBOX/.err")
+RC=$?
+[ "$RC" -eq 0 ] && ok "cursor usage-sentinel exit 0" || bad "cursor usage-sentinel exit 0" "rc=$RC"
+[ -z "$OUT" ] && ok "cursor prints no Claude quota warning" || bad "cursor quota warning" "out=$(echo "$OUT" | head -1)"
+HO_AFTER=$(wc -c < "$SANDBOX/session_handover.md" | tr -d ' ')
+[ "$HO_BEFORE" = "$HO_AFTER" ] && ok "cursor does not write handover from the Claude clock" || bad "cursor handover write" "before=$HO_BEFORE after=$HO_AFTER"
+[ ! -f "$SANDBOX/.claude/session/.sentinel_critical" ] && ok "cursor does not claim the critical sentinel" || bad "cursor sentinel" "claimed"
+
+head_ "handover digest is not the handover file"
+jq '.active_task = "parser refactor" | .next_action = "wire the CLI flag"' "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
+printf 'UNIQUE_HANDOVER_BODY_MARKER\n' > "$SANDBOX/session_handover.md"
+DIGEST_OUT=$(bash "$KIT/scripts/handover_digest.sh" 2>"$SANDBOX/.err")
+echo "$DIGEST_OUT" | grep -q "^Active task: parser refactor$" && ok "digest active task" || bad "digest active task" "$DIGEST_OUT"
+echo "$DIGEST_OUT" | grep -q "^Next action: wire the CLI flag$" && ok "digest next action" || bad "digest next action" "$DIGEST_OUT"
+echo "$DIGEST_OUT" | grep -q "^Branch:" && ok "digest branch" || bad "digest branch" "$DIGEST_OUT"
+echo "$DIGEST_OUT" | grep -q "UNIQUE_HANDOVER_BODY_MARKER" && bad "digest pasted handover file" "$DIGEST_OUT" || ok "digest does not paste session_handover.md"
+fire compact-restore.sh "{$BASE,\"source\":\"compact\",\"hook_event_name\":\"SessionStart\"}"
+echo "$OUT" | grep -q "UNIQUE_HANDOVER_BODY_MARKER" && bad "compact-restore pasted handover" "$(echo "$OUT" | head -5)" || ok "compact-restore does not paste the handover"
+echo "$OUT" | grep -q "^Active task: parser refactor$" && ok "compact-restore uses the digest" || bad "compact-restore digest" "$(echo "$OUT" | head -8)"
+
+HINT=$(CEK_RUNTIME=cursor bash "$KIT/scripts/cek_host_hint.sh")
+echo "$HINT" | grep -q "line=This kit does not see Cursor's quota." && ok "cursor host hint" || bad "cursor host hint" "$HINT"
+HINT=$(CEK_RUNTIME=codex bash "$KIT/scripts/cek_host_hint.sh")
+echo "$HINT" | grep -q "line=This kit does not see Codex's quota." && ok "codex host hint" || bad "codex host hint" "$HINT"
+HINT=$(CEK_RUNTIME=copilot bash "$KIT/scripts/cek_host_hint.sh")
+echo "$HINT" | grep -q "line=This kit does not see Copilot's quota." && ok "copilot host hint" || bad "copilot host hint" "$HINT"
+HINT=$(CEK_RUNTIME=grok bash "$KIT/scripts/cek_host_hint.sh")
+echo "$HINT" | grep -q "line=This kit does not see Grok Build's quota." && ok "grok host hint" || bad "grok host hint" "$HINT"
+HINT=$(CEK_RUNTIME=claude bash "$KIT/scripts/cek_host_hint.sh")
+echo "$HINT" | grep -q '^quota=claude$' && ok "claude host hint keeps the window" || bad "claude host hint" "$HINT"
+echo "$HINT" | grep -q '^line=' && bad "claude hint has a quota line" "$HINT" || ok "claude hint has no unseen line"
+# Leave next_action unknown so the Stop extractor below is actually tested.
+jq '.active_task = "unknown" | .next_action = "unknown"' "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
 
 # ── PreToolUse ───────────────────────────────────────────────────────────────
 head_ "PreToolUse — guard-dangerous"
@@ -184,7 +233,7 @@ RC=$?
 [ "$RC" -eq 0 ] && ok "on-prompt exits 0" || bad "on-prompt exits 0" "rc=$RC"
 echo "$OUT" | grep -q '"continue":true' && ok "prompt is not blocked" || bad "prompt is not blocked" "out=$OUT"
 echo "$OUT" | grep -q 'additional_context' && ok "first prompt injects digest" || bad "first prompt injects digest" "out=$OUT"
-echo "$OUT" | grep -q 'active task' && ok "digest names the active task" || bad "digest names the active task" "out=$OUT"
+echo "$OUT" | grep -q 'Active task:' && ok "digest names the active task" || bad "digest names the active task" "out=$OUT"
 echo "$OUT" | grep -q '# Session Handover' && bad "digest pasted the handover body" "out=$OUT" || ok "digest is not the handover body"
 jq -e '.cursor_digest_conversation_id == "conv-1"' "$STATE" >/dev/null 2>&1 \
   && ok "digest recorded on the conversation" \
