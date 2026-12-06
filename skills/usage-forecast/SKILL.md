@@ -1,9 +1,11 @@
 ---
 name: usage-forecast
-description: Show daily usage burn rate, cost tracking, and predicted time to subscription limit. Recommends when to compact. Use /usage-forecast to see current status.
+description: "Show daily usage burn rate, cost tracking, and predicted time to subscription limit. Recommends when to compact. Trigger: /context-engineering-kit:usage-forecast or /usage-forecast."
 user-invocable: true
 when_to_use: user asks about usage limits, remaining capacity, how many more turns today, subscription usage
 ---
+
+**Installs:** `/context-engineering-kit:usage-forecast` when this kit is a Claude Code plugin, and `/usage-forecast` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # Usage Forecast — Daily Burn Rate & Limit Prediction
 

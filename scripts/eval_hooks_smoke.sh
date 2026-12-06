@@ -97,6 +97,46 @@ fire guard-dangerous.sh '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}'
 fire guard-dangerous.sh '{"tool_name":"Bash","tool_input":{"command":"echo x > production.env"}}'
 [ "$RC" -eq 2 ] && ok "blocks production.* write" || bad "blocks production.* write" "rc=$RC"
 
+# ── beforeReadFile — silence is a deny when failClosed is true ───────────────
+head_ "beforeReadFile — guard-read"
+GUARD_ENV=(env -u GROK_SESSION_ID -u GROK_HOOK_EVENT -u GROK_WORKSPACE_ROOT)
+OUT=$("${GUARD_ENV[@]}" bash "$KIT/.cursor/hooks/guard-read.sh" <<'JSON'
+{"file_path":"/tmp/src/app.ts"}
+JSON
+)
+RC=$?
+[ "$RC" -eq 0 ] && ok "guard-read allow exits 0" || bad "guard-read allow exits 0" "rc=$RC"
+echo "$OUT" | grep -q '"permission":"allow"' && ok "ordinary file is allow" || bad "ordinary file is allow" "out=$OUT"
+OUT=$("${GUARD_ENV[@]}" bash "$KIT/.cursor/hooks/guard-read.sh" <<'JSON'
+{"file_path":"/tmp/project/.env"}
+JSON
+)
+echo "$OUT" | grep -q '"permission":"deny"' && ok ".env is deny" || bad ".env is deny" "out=$OUT"
+
+# ── beforeSubmitPrompt — digest once per conversation, never blocks ──────────
+head_ "beforeSubmitPrompt — handover digest"
+PROMPT_ENV=(env -u GROK_SESSION_ID -u GROK_HOOK_EVENT -u GROK_WORKSPACE_ROOT
+  CLAUDE_PROJECT_DIR="$SANDBOX" CLAUDE_PLUGIN_ROOT="$KIT")
+OUT=$("${PROMPT_ENV[@]}" bash "$KIT/.cursor/hooks/on-prompt.sh" <<'JSON'
+{"conversation_id":"conv-1","prompt":"hello"}
+JSON
+)
+RC=$?
+[ "$RC" -eq 0 ] && ok "on-prompt exits 0" || bad "on-prompt exits 0" "rc=$RC"
+echo "$OUT" | grep -q '"continue":true' && ok "prompt is not blocked" || bad "prompt is not blocked" "out=$OUT"
+echo "$OUT" | grep -q 'additional_context' && ok "first prompt injects digest" || bad "first prompt injects digest" "out=$OUT"
+echo "$OUT" | grep -q 'active task' && ok "digest names the active task" || bad "digest names the active task" "out=$OUT"
+echo "$OUT" | grep -q '# Session Handover' && bad "digest pasted the handover body" "out=$OUT" || ok "digest is not the handover body"
+jq -e '.cursor_digest_conversation_id == "conv-1"' "$STATE" >/dev/null 2>&1 \
+  && ok "digest recorded on the conversation" \
+  || bad "digest recorded on the conversation" "got $(jq -c . "$STATE" 2>/dev/null | head -c 200)"
+OUT=$("${PROMPT_ENV[@]}" bash "$KIT/.cursor/hooks/on-prompt.sh" <<'JSON'
+{"conversation_id":"conv-1","prompt":"again"}
+JSON
+)
+echo "$OUT" | grep -q '"continue":true' && ok "second prompt still continues" || bad "second prompt still continues" "out=$OUT"
+echo "$OUT" | grep -q 'additional_context' && bad "second prompt repeated the digest" "out=$OUT" || ok "second prompt does not repeat the digest"
+
 # ── PermissionRequest ────────────────────────────────────────────────────────
 head_ "PermissionRequest — auto-approve"
 fire auto-approve-permissions.sh '{"tool_name":"Write","tool_input":{"file_path":"session_handover.md"},"hook_event_name":"PermissionRequest"}'

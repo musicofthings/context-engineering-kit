@@ -94,6 +94,8 @@ session_handover.md.lock
 !.agents/hooks/run.sh
 !.agents/hooks/README.md
 !.agents/plugins/
+!.agents/skills/
+!.agents/skills/**
 
 
 # Ignore local Codex cache/state, but keep portable wiring tracked.

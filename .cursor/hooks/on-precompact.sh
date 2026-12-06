@@ -2,8 +2,9 @@
 # .cursor/hooks/on-precompact.sh
 # Cursor `preCompact` -> kit pre-compact.sh.
 #
-# pre-compact.sh increments compact_count, regenerates session_handover.md +
-# CLAUDE.md, and commits a snapshot to git. Its stdout ("CONTEXT PRESERVED")
+# pre-compact.sh increments compact_count and regenerates session_handover.md
+# before the summary. It does not write task state into CLAUDE.md. Its stdout
+# ("CONTEXT PRESERVED")
 # is a Claude Code context injection; Cursor preCompact is observe-only, so we
 # route that text to stderr and keep the load-bearing side effects.
 set -uo pipefail

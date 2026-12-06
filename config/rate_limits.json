@@ -6,15 +6,17 @@
   "subscription_tier": "pro",
 
   "_token_budgets_note": [
-    "REFERENCE ONLY — nothing reads this block. The live thresholds come from",
-    "usage_budget.json (warn/pre_save/auto_save/critical) and the CEK_TOKEN_* env",
+    "REFERENCE ONLY — nothing reads this block. Do not start reading it.",
+    "The live thresholds come from usage_budget.json and the CEK_TOKEN_* env",
     "vars in settings.json; usage-tracker.py reads only subscription_tier from",
-    "this file. Kept because the windows below are the numbers you need when",
-    "reasoning about burn rate by hand.",
-    "Windows corrected 2026-09-13: Opus 5 and Sonnet 5 are 1M, not 200K."
+    "this file.",
+    "Haiku 4.5 (claude-haiku-4-5) is the window that is still 200K.",
+    "claude-haiku-5-5, claude-sonnet-5-5, and claude-opus-5-5 are 1M.",
+    "claude-fable-5-2 is the long-horizon step up and is not a key here."
   ],
   "token_budgets": {
-    "claude_haiku": {
+    "claude_haiku_4_5": {
+      "model_id": "claude-haiku-4-5",
       "context_window": 200000,
       "warn_at_pct": 70,
       "compact_at_pct": 85

@@ -1,7 +1,13 @@
+@AGENTS.md
+
 # {{PROJECT_NAME}}
 
 ## What this project is
 {{PROJECT_DESCRIPTION}}
+
+Claude Code loads this file and, because of the import on the first line, `AGENTS.md`.
+Durable rules belong in `AGENTS.md`. Live task state belongs in `session_handover.md`.
+Do not add an active-work block here.
 
 ## Quick orientation
 {{QUICK_ORIENTATION}}
@@ -34,7 +40,3 @@
 - Keep frequent test, lint, and build commands concise; prefer a focused test command and quiet reporter.
 - Choose model and effort at the start of a session. Avoid switching either mid-task unless necessary.
 - Use `/clear` for a new, unrelated task. For the same task, use `/compact` only after completing a coherent stage; use `/rewind` to discard recent unhelpful turns.
-
-## Active work context
-<!-- AUTO-UPDATED by hooks — do not edit this section manually -->
-<!-- END AUTO-UPDATED -->

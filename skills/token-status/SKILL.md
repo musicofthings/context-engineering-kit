@@ -1,19 +1,22 @@
 ---
 name: token-status
-description: Show context window usage, burn rate, model recommendation, session time elapsed vs budget window, and daily token/cost metrics from ccusage. Invoke with /token-status. Auto-invoked when context exceeds 65%.
+description: "Show context window usage, burn rate, model recommendation, session time elapsed vs budget window, and daily token metrics from ccusage. On a non-Claude host, that host's own meter is authoritative. Trigger: /context-engineering-kit:token-status or /token-status. Auto-invoked when context exceeds 65%."
 user-invocable: true
 when_to_use: context usage is high, tokens are running out, before starting a large task, user asks about usage or limits
 ---
+
+**Installs:** `/context-engineering-kit:token-status` when this kit is a Claude Code plugin, and `/token-status` when the skill is discovered from the project. Cursor has no slash-command surface; state the task in prose.
 
 # Token Status v2.2 — Context + Usage Monitor
 
 ## 1. Context Window
 
-Estimate and display:
+Estimate and display the percentage the host reports:
 ```
 Context: [████████░░░░░░░░] ~52%  🟡  CAUTION
-Tokens used: ~53,000 / 200,000
 ```
+
+On Claude Code, read that percentage from the host's own meter. On any other host, that host's own meter is authoritative. Do not print a hard-coded window such as 200,000.
 
 Thresholds: 0–50% 🟢 | 50–70% 🟡 | 70–85% 🟠 | 85%+ 🔴
 
@@ -69,9 +72,10 @@ Read `.claude/session/` for sentinel files:
 
 | Situation | Action |
 |-----------|--------|
-| Simple edits | `/model claude-haiku-4-5` |
-| Standard dev | Stay on Sonnet (default) |
-| Architecture | `/model claude-opus-5` |
+| Simple edits | `/model claude-haiku-5-5` |
+| Standard dev | Stay on `claude-sonnet-5-5` (default) |
+| Architecture | `/model claude-opus-5-5` |
+| Long horizon | `claude-fable-5-2` is a step up, not a default |
 | Context > 80% | `/fast` mode |
 | Budget > 80% | Switch to Haiku to extend remaining window |
 

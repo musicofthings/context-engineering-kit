@@ -87,7 +87,7 @@ New session start
 | **Cursor** | Native IDE status | `preCompact` hook snapshots state | ✅ Full (18 events) |
 | **Codex** | `.claude/session/usage-forecast.json` | `PreCompact` hook snapshots state | ✅ Full (12 events) |
 | **Grok Build** | Native TUI status | `PreCompact` hook snapshots state | ✅ Full (14 events) |
-| **opencode** | Native status | Handover injected directly into compaction prompt | ✅ Full (25+ events) |
+| **opencode** | Native status | Handover injected directly into compaction prompt | ✅ Full (server plugin hooks) |
 | **Antigravity CLI / IDE** | `injectSteps` on `PreInvocation` | `cek-mcp:handover_write` (no compaction hook) | ⚠️ Partial (5 events) |
 | **Warp** | `cek-mcp:usage_status` | `cek-mcp:handover_write` before manual reset | ❌ **None** (Rules + MCP) |
 
@@ -111,11 +111,11 @@ and **no hook before context compaction**. Warp agents must strictly follow thes
 
 **Responsibilities:**
 - Update `session_handover.md` with current task state
-- Update `CLAUDE.md` / `AGENTS.md` "Active work context" section
+- Leave `CLAUDE.md` and `AGENTS.md` stable. Do not write the active task into either
 - Update `README.md` synopsis if architecture changed
 - Commit updated files with `chore(context):` prefix
 
-**Trigger:** Hook on supported runtimes, explicit `/handover` / `$handover`, or `cek-mcp:handover_write`.
+**Trigger:** Hook on supported runtimes, explicit `/context-engineering-kit:handover` or `/handover` (and `$handover` on Codex), or `cek-mcp:handover_write`.
 
 ---
 
@@ -157,7 +157,7 @@ All agents communicate through files and MCP tools — no in-memory state betwee
 ORCHESTRATOR    → reads:  session_handover.md, .claude/session/state.json, or cek-mcp:handover_read
                 → writes: session_handover.md, or cek-mcp:handover_write
 CONTEXT-UPDATER → reads:  conversation history, current task status
-                → writes: session_handover.md, CLAUDE.md, AGENTS.md
+                → writes: session_handover.md
 SESSION-SCRIBE  → reads:  conversation history
                 → writes: CLAUDE.md (decisions, lessons)
 ```
@@ -168,9 +168,9 @@ The agent prompts are runtime-neutral; only the invocation syntax differs.
 
 ```
 # Dispatch context updater
-Task: update all context files with current session state.
-Read CLAUDE.md and session_handover.md, update the active work context sections,
-append any new architecture decisions, then confirm files updated.
+Task: update session_handover.md with current session state.
+Read session_handover.md and .claude/session/state.json, refresh the handover,
+and leave CLAUDE.md and AGENTS.md unchanged.
 
 # Dispatch session scribe
 Task: extract all lessons learned and architecture decisions from this conversation.
@@ -179,7 +179,7 @@ Append them to CLAUDE.md in the correct sections with today's date.
 
 | Runtime | Skill / Tool Invocation | Notes |
 |---------|-------------------------|-------|
-| **Claude Code** | `/context-health`, `/handover`, `/token-status` | Plugin-scoped slash commands |
+| **Claude Code** | `/context-engineering-kit:handover` and `/handover` (same for the other eight skills) | Plugin install uses the prefixed name; a project skill uses `/<skill>` |
 | **Codex** | `$context-health`, `$handover`, or `/skills` | Documented `$` mentions or picker |
 | **Cursor** | Stated in prose in agent prompt | Uses project hooks |
 | **Grok Build** | Prose instructions | Needs `/hooks-trust` on first open |

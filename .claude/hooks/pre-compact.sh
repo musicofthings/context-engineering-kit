@@ -147,22 +147,14 @@ Context was compacted. Check git log for work completed this session.
 HANDOVER
 fi
 
-# ── Update CLAUDE.md active work context section ─────────────────────────────
-if [ "$PYTHON_OK" = true ]; then
-  "$PYTHON" "${CLAUDE_PLUGIN_ROOT:-$PROJECT_DIR}/scripts/update_context_files.py" \
-    --mode compact \
-    --timestamp "$TIMESTAMP" \
-    --branch "$GIT_BRANCH" \
-    --task "$ACTIVE_TASK" \
-    --phase "$PHASE" \
-    --next-action "$NEXT_ACTION" \
-    2>&1 | while IFS= read -r line; do log "$line"; done || true
-fi
+# CLAUDE.md is a stable instruction file. Live task state stays in
+# session_handover.md, written above. Do not call update_context_files.py.
 
-# ── Commit session files to git so session-sync can push them ────────────────
+# ── Commit the handover so session-sync can push it ─────────────────────────
 # Uses --no-verify: hooks already ran; this is a mechanical snapshot commit.
-# Commit from MAIN_ROOT because under worktree+auto scope state.json and the
-# handover live there. CLAUDE.md is added from whichever root owns it.
+# Commit from MAIN_ROOT because under worktree+auto scope the handover lives
+# there. This is the existing pre-compact snapshot, not a new commit on stop.
+# CLAUDE.md is not staged.
 log "Committing session snapshot to git (cwd=$MAIN_ROOT)..."
 (
   cd "$MAIN_ROOT" || exit 0
@@ -172,18 +164,9 @@ log "Committing session snapshot to git (cwd=$MAIN_ROOT)..."
   # turn-ledger.jsonl / tool-failures.jsonl are deliberately absent: they are
   # per-session append-only logs, gitignored by design.
   # state.json is gitignored (machine-local); only portable files are staged.
-  for _f in session_handover.md CLAUDE.md; do
+  for _f in session_handover.md; do
     [ -f "$_f" ] && git add "$_f" 2>/dev/null || true
   done
-  # If we're in a worktree under auto scope and the worktree itself has fresher
-  # CLAUDE.md / session_handover.md edits, sync them to MAIN_ROOT now so they
-  # land in this snapshot rather than waiting for SessionEnd.
-  if [ "$IN_WORKTREE" = true ] && [ "$STATE_SCOPE" != "local" ]; then
-    if [ -f "$PROJECT_DIR/CLAUDE.md" ] && [ "$PROJECT_DIR/CLAUDE.md" -nt "$MAIN_ROOT/CLAUDE.md" ]; then
-      cp "$PROJECT_DIR/CLAUDE.md" "$MAIN_ROOT/CLAUDE.md" 2>/dev/null \
-        && git add CLAUDE.md 2>/dev/null || true
-    fi
-  fi
   if git diff --cached --quiet 2>/dev/null; then
     log "No changes to commit (files unchanged)"
   else
