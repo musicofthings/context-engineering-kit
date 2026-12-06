@@ -38,6 +38,65 @@ def run(cmd, cwd: str = None) -> str:
         return ""
 
 
+# Values extract-state and this generator write when they have nothing real.
+# A fresh cloud checkout has the committed handover and no state.json; treating
+# these as authoritative would replace the portable resume point with defaults.
+_PLACEHOLDER_TASK = {
+    "",
+    "unknown",
+    "none",
+    "initial setup",
+    "not set",
+    "not set — update via /handover skill",
+}
+_PLACEHOLDER_PHASE = {"", "unknown", "none", "not set"}
+_PLACEHOLDER_NEXT = {
+    "",
+    "unknown",
+    "none",
+    "review session_handover.md",
+    "check session_handover.md",
+    "read session_handover.md",
+    "read session_handover.md (auto-saved)",
+}
+
+
+def _carried_active(section: str):
+    """Task, phase, and next action from an existing Active Task section."""
+    if not section:
+        return "", "", ""
+    task = ""
+    match = re.search(
+        r"\*\*What we're building/fixing:\*\*[ \t]*\n(.*?)(?=\n\*\*Phase:\*\*|\Z)",
+        section,
+        re.DOTALL,
+    )
+    if match:
+        task = match.group(1).strip()
+    phase = ""
+    match = re.search(r"^\*\*Phase:\*\*[ \t]*(.*)$", section, re.MULTILINE)
+    if match:
+        phase = match.group(1).strip()
+    nxt = ""
+    match = re.search(r"^\*\*Next action:\*\*[ \t]*(.*)$", section, re.MULTILINE)
+    if match:
+        nxt = match.group(1).strip()
+    return task, phase, nxt
+
+
+def _prefer_carried(state: dict, key: str, default: str, carried: str, placeholders: set) -> str:
+    """Use state when it holds a real value. Otherwise keep the handover's."""
+    raw = state.get(key)
+    text = "" if raw is None else str(raw).strip()
+    if text and text not in placeholders:
+        return text
+    if carried and carried not in placeholders:
+        return carried
+    if text:
+        return text
+    return default
+
+
 def load_state(project_dir: Path) -> dict:
     state_file = resolve_state_file(project_dir)
     if state_file.exists():
@@ -195,9 +254,20 @@ def generate(args, output_path: Path) -> str:
     git = get_git_context(project_dir)
     existing = load_existing_handover(output_path)
 
-    active_task = state.get("active_task", "not set — update via /handover skill")
-    phase = state.get("phase", "not set")
-    next_action = state.get("next_action", "review session_handover.md")
+    carried_task, carried_phase, carried_next = _carried_active(
+        existing.get("active_task_section", "")
+    )
+    active_task = _prefer_carried(
+        state, "active_task", "not set — update via /handover skill",
+        carried_task, _PLACEHOLDER_TASK,
+    )
+    phase = _prefer_carried(
+        state, "phase", "not set", carried_phase, _PLACEHOLDER_PHASE,
+    )
+    next_action = _prefer_carried(
+        state, "next_action", "review session_handover.md",
+        carried_next, _PLACEHOLDER_NEXT,
+    )
     compact_count = state.get("compact_count", 0)
     changed_files = state.get("changed_files", [])
 

@@ -25,14 +25,27 @@ if [ -n "${GROK_SESSION_ID:-}${GROK_HOOK_EVENT:-}${GROK_WORKSPACE_ROOT:-}" ]; th
 fi
 
 INPUT=$(cat 2>/dev/null || true)
-FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.file_path // ""' 2>/dev/null || echo "")
-BASENAME="${FILE_PATH##*/}"
 
 emit() {
   # printf, not jq: a missing jq must not turn the allow path into silence.
   printf '%s\n' "$1"
   exit 0
 }
+
+# A missing jq, or JSON we cannot read, used to fall through to allow. That
+# opens credential files on a host whose hook PATH has no jq. Unknown path
+# denies; a parsed ordinary path still allows.
+deny_unparsed() {
+  emit '{"permission":"deny","user_message":"Blocked by context-engineering-kit: the read path could not be checked, so the read is denied."}'
+}
+if ! command -v jq >/dev/null 2>&1; then
+  deny_unparsed
+fi
+FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.file_path // ""' 2>/dev/null) || deny_unparsed
+if [ -z "$FILE_PATH" ] || [ "$FILE_PATH" = "null" ]; then
+  deny_unparsed
+fi
+BASENAME="${FILE_PATH##*/}"
 
 case "$BASENAME" in
   .env|.env.*|*.env)

@@ -112,6 +112,65 @@ OUT=$("${GUARD_ENV[@]}" bash "$KIT/.cursor/hooks/guard-read.sh" <<'JSON'
 JSON
 )
 echo "$OUT" | grep -q '"permission":"deny"' && ok ".env is deny" || bad ".env is deny" "out=$OUT"
+NOJQ=$(mktemp -d)
+ln -s "$(command -v env)" "$NOJQ/env"
+ln -s "$(command -v bash)" "$NOJQ/bash"
+OUT=$(PATH="$NOJQ" "$NOJQ/env" -u GROK_SESSION_ID -u GROK_HOOK_EVENT -u GROK_WORKSPACE_ROOT \
+  "$NOJQ/bash" "$KIT/.cursor/hooks/guard-read.sh" <<'JSON'
+{"file_path":"/tmp/project/.env"}
+JSON
+)
+echo "$OUT" | grep -q '"permission":"deny"' && ok "missing jq denies the read" || bad "missing jq denies the read" "out=$OUT"
+OUT=$("${GUARD_ENV[@]}" bash "$KIT/.cursor/hooks/guard-read.sh" <<'JSON'
+{"file_path":
+JSON
+)
+echo "$OUT" | grep -q '"permission":"deny"' && ok "unparsed path is deny" || bad "unparsed path is deny" "out=$OUT"
+
+# A checkout can have the committed handover and no machine-local state.json.
+# Regenerating from the empty state must keep the portable resume point.
+head_ "handover keeps portable task state"
+KEEP=$(mktemp -d "${TMPDIR:-/tmp}/cek-keep.XXXXXX")
+git -C "$KEEP" init -q
+git -C "$KEEP" config user.email eval@test
+git -C "$KEEP" config user.name eval
+printf '# x\n' > "$KEEP/README.md"
+git -C "$KEEP" add -A >/dev/null 2>&1
+git -C "$KEEP" commit -qm init >/dev/null 2>&1
+cat > "$KEEP/session_handover.md" <<'EOF'
+# Session Handover
+_Generated: 2026-12-01T00:00:00Z_
+
+## 🎯 Active Task
+**What we're building/fixing:**
+Ship the December CLI update
+
+**Phase:** review
+**Next action:** open the pull request
+
+## ✅ Completed This Session
+- [x] kept
+
+_Auto-updated by `pre-compact.sh` hook and `/handover` skill._
+EOF
+env CLAUDE_PROJECT_DIR="$KEEP" CLAUDE_PLUGIN_ROOT="$KIT" \
+  python3 "$KIT/scripts/generate_session_handover.py" \
+  --output "$KEEP/session_handover.md" >/dev/null 2>&1
+grep -q "Ship the December CLI update" "$KEEP/session_handover.md" \
+  && ok "empty state keeps the handover task" \
+  || bad "empty state keeps the handover task" "task was replaced"
+grep -q "open the pull request" "$KEEP/session_handover.md" \
+  && ok "empty state keeps the next action" \
+  || bad "empty state keeps the next action" "next action was replaced"
+mkdir -p "$KEEP/.claude/session"
+printf '%s\n' '{"active_task":"from state","phase":"done","next_action":"push the branch"}' \
+  > "$KEEP/.claude/session/state.json"
+env CLAUDE_PROJECT_DIR="$KEEP" CLAUDE_PLUGIN_ROOT="$KIT" \
+  python3 "$KIT/scripts/generate_session_handover.py" \
+  --output "$KEEP/session_handover.md" >/dev/null 2>&1
+grep -q "from state" "$KEEP/session_handover.md" \
+  && ok "a real state task still wins" \
+  || bad "a real state task still wins" "handover task was kept over state"
 
 # ── beforeSubmitPrompt — digest once per conversation, never blocks ──────────
 head_ "beforeSubmitPrompt — handover digest"
