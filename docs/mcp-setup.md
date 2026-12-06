@@ -16,7 +16,7 @@ Where it is the *only* option:
 | Runtime | Why |
 |---|---|
 | **Warp** | No hook mechanism at all (`warpdotdev/warp#6857`, open since Jul 2025) |
-| **Antigravity CLI** | Five events, none of them session or compaction events — the pre-compaction handover cannot be triggered by a hook there |
+| **Antigravity CLI** | Six events and no compaction event. `/compact` does not start a new conversation, so `SessionStart` will not re-fire — call `handover_write` (`scripts/cek_mcp.py`) before `/compact` |
 | **Cline, Continue, Goose, Zed, …** | No adapter in this kit; MCP is the shared surface |
 
 ---
@@ -137,9 +137,14 @@ Use `/mcp` in the CLI, or add an `mcp_config.json` to a plugin bundle:
 }
 ```
 
-On Antigravity this is **load-bearing, not a convenience**: there is no
-compaction hook, so `handover_write` called before a long task is the only way
-state survives.
+On Antigravity this is **load-bearing, not a convenience**. The host emits six
+events (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`,
+`PostInvocation`, `Stop`) and no compaction event. `PreInvocation` stays the
+usage check because there is no `UserPromptSubmit`. Before `/compact`, call
+`cek-mcp` `handover_write` (`scripts/cek_mcp.py`). `/compact` does not start a
+new conversation, so `SessionStart` will not re-fire and will not restore the
+handover. Do not synthesize a compact event, and do not try to trigger
+compaction from a hook.
 
 ### opencode — `opencode.json`
 

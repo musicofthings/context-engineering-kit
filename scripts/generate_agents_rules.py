@@ -88,7 +88,7 @@ New session start
 | **Codex** | `.claude/session/usage-forecast.json` | `PreCompact` hook snapshots state | ✅ Full (12 events) |
 | **Grok Build** | Native TUI status | `PreCompact` hook snapshots state | ✅ Full (14 events) |
 | **opencode** | Native status | Handover injected directly into compaction prompt | ✅ Full (server plugin hooks) |
-| **Antigravity CLI / IDE** | `injectSteps` on `PreInvocation` | `cek-mcp:handover_write` (no compaction hook) | ⚠️ Partial (5 events) |
+| **Antigravity CLI / IDE** | `injectSteps` on `PreInvocation` | `cek-mcp:handover_write` (`scripts/cek_mcp.py`) before `/compact` | ⚠️ Partial (6 events, no compact) |
 | **Warp** | `cek-mcp:usage_status` | `cek-mcp:handover_write` before manual reset | ❌ **None** (Rules + MCP) |
 
 ---
@@ -184,14 +184,14 @@ Append them to CLAUDE.md in the correct sections with today's date.
 | **Cursor** | Stated in prose in agent prompt | Uses project hooks |
 | **Grok Build** | Prose instructions | Needs `/hooks-trust` on first open |
 | **opencode** | Local plugin or slash commands | Injects handover into compaction |
-| **Antigravity CLI / IDE** | Prose instructions or `cek-mcp` tools | PreToolUse guard & invocation banner |
+| **Antigravity CLI / IDE** | Prose instructions or `cek-mcp` tools | `handover_write` before `/compact`; PreToolUse guard |
 | **Warp** | MCP tools (`handover_read`, `handover_write`) | Guided by this rules file; no hooks |
 
 ### Runtime-Specific Caveats
 
 - **Warp:** Warp has no lifecycle hooks mechanism (`warpdotdev/warp#6857` remains open). Context preservation is **on-request** via `cek-mcp`.
 - **Codex:** Project hooks load only when the `.codex/` layer is trusted. `SessionEnd` hooks are capped at 3 seconds, so end-of-session work must be fast.
-- **Antigravity CLI / IDE:** No compaction event exists; call `cek-mcp:handover_write` to preserve state across compacts.
+- **Antigravity CLI / IDE:** Six events (`SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`) and no compaction event. `PreInvocation` stays the usage check because there is no `UserPromptSubmit`. Before `/compact`, call `cek-mcp` `handover_write` (`scripts/cek_mcp.py`). `/compact` does not start a new conversation, so `SessionStart` will not re-fire. Do not synthesize a compact event and do not try to trigger compaction from a hook.
 """
 
 

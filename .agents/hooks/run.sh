@@ -9,7 +9,11 @@
 #
 # SessionStart is native and fires once before the first model invocation, so the
 # session-start chain binds to it directly. PreInvocation carries the usage
-# sentinel on every invocation, including the first.
+# sentinel on every invocation, including the first — there is no UserPromptSubmit.
+#
+# /compact does not start a new conversation, so SessionStart does not re-fire.
+# There is no compaction event to bind. Call cek-mcp handover_write
+# (scripts/cek_mcp.py) before /compact. Do not synthesize a compact event here.
 #
 # Handlers return JSON contracts on stdout:
 # - SessionStart:  {"injectSteps": [{"ephemeralMessage": "..."}]}
