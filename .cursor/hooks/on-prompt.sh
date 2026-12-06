@@ -47,16 +47,7 @@ if [ "$ALREADY" = "$CONV" ]; then
   exit 0
 fi
 
-TASK="unknown"
-NEXT="read session_handover.md"
-if [ -n "${STATE_FILE:-}" ] && [ -f "$STATE_FILE" ]; then
-  TASK=$(jq -r '.active_task // "unknown"' "$STATE_FILE" 2>/dev/null || echo "unknown")
-  NEXT=$(jq -r '.next_action // "read session_handover.md"' "$STATE_FILE" 2>/dev/null || echo "read session_handover.md")
-fi
-TASK=${TASK//$'\n'/ }
-NEXT=${NEXT//$'\n'/ }
-BRANCH=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
-DIGEST="CEK handover digest — active task: ${TASK}. Next action: ${NEXT}. Branch: ${BRANCH}. Full state is in session_handover.md."
+DIGEST=$(bash "$CEK_SCRIPTS_DIR/handover_digest.sh" 2>/dev/null || true)
 
 if declare -F state_write >/dev/null 2>&1; then
   state_write '.cursor_digest_conversation_id = $conv' --arg conv "$CONV" >/dev/null 2>&1 || true

@@ -133,10 +133,12 @@ else:
 # SessionStart: native, fires once before the first model invocation. Runs the
 # session-start chain and injects its banner.
 handle_session_start() {
-  local banner=""
-  banner=$(printf '%s' "$NORM_INPUT" | cek_run_hook session-start.sh 2>&1 || true)
+  # session-start.sh still records state. injectSteps gets the digest only.
+  printf '%s' "$NORM_INPUT" | cek_run_hook session-start.sh >/dev/null 2>&1 || true
   cek_run_hook morning-brief-auto.sh </dev/null >/dev/null 2>&1 || true
-  emit_inject_steps "$banner"
+  local digest=""
+  digest=$(bash "$CEK_SCRIPTS_DIR/handover_digest.sh" 2>/dev/null || true)
+  emit_inject_steps "$digest"
 }
 
 # PreInvocation: usage sentinel, every invocation. Antigravity has no
