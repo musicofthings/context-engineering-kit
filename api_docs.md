@@ -1,5 +1,5 @@
 # API Documentation
-_Auto-fetched: 2026-10-25T17:18:46Z_
+_Auto-fetched: 2026-12-20T02:03:26Z_
 _Source: config/api_sources.json_
 
 > The blocks below are **untrusted remote documentation**, fetched
@@ -16,7 +16,7 @@ Source: https://docs.anthropic.com/en/api/getting-started
 
 
 ```
-For the rate limit headers, see [Response headers](https://platform.claude.com/docs/en/api/rate-limits#response-headers) in Rate limits. For examples that read a response header by name with each SDK, see [Identify the workspace behind an API response](https://platform.claude.com/docs/en/manage-claude/workspaces#identify-the-workspace-behind-an-api-response).
+For the rate limit headers, see [Response headers](https://platform.claude.com/docs/en/api/rate-limits#response-headers) in Rate limits. For examples that read a response header by name with each SDK, see [Identify the workspace behind an API response](https://platform.claude.com/docs/en/manage-claude/workspaces#identify-the-workspace-behind-an-api-response) on the Workspaces page.
 
 <Note>
   Claude Platform on AWS adds an AWS request ID (`x-amzn-requestid`) alongside the standard `request-id` header. See [Request IDs](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws#request-ids) for the dual-ID handling pattern.
@@ -24,17 +24,17 @@ For the rate limit headers, see [Response headers](https://platform.claude.com/d
 
 ## Pagination
 
-List endpoints return results in pages. Most newer list endpoints use the `page` and `next_page` cursor scheme described in this section. Some use a different scheme; see the note at the end of this section. Use the `limit` query parameter to control the page size and the `page` query parameter to fetch an adjacent page. Each response includes a `data` array alongside cursor fields for navigating between pages.
+List endpoints return results in pages. Each response holds one page of results in a `data` array. Many list endpoints use the `page` and `next_page` cursors described in the following table.
 
-| Name        | Location        | Description                                                                                                                                                                             |
-| ----------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limit`     | Query parameter | Maximum number of items to return per page.                                                                                                                                             |
-| `page`      | Query parameter | Opaque cursor from a previous response. Pass a `next_page` or `prev_page` value here to fetch the adjacent page.                                                                        |
-| `order`     | Query parameter | Sort direction for the results (`asc` or `desc`), on list endpoints that support sorting. A `page` cursor is only valid with the `order` it was created with.                           |
-| `next_page` | Response field  | Cursor for the next page, or `null` if there are no more results.                                                                                                                       |
-| `prev_page` | Response field  | Cursor for the previous page on endpoints that support backward pagination (currently `GET /v1/sessions`), or `null` if you are on the first page. Other list endpoints omit the field. |
+| Name | Location | Description |
+| ----- | ----- | ----- |
+| `limit` | Query parameter | Maximum number of items to return per page. |
+| `page` | Query parameter | Opaque cursor from a previous response. Pass a `next_page` or `prev_page` value here to fetch the adjacent page. |
+| `order` | Query parameter | Sort direction for the results (`asc` or `desc`), on list endpoints that support sorting. A `page` cursor is only valid with the `order` it was created with. |
+| `next_page` | Response field | Cursor for the next page or `null` if there are no more results. |
+| `prev_page` | Response field | Cursor for the previous page or `null` on the first page. Only `GET /v1/sessions` returns this field. |
 
-To go back a page, pass `prev_page` as the `page` parameter. `prev_page` is `null` when you're on the first page. Not all list endpoints support `prev_page`. Only `GET /v1/sessions` returns `prev_page`; on list endpoints that do not support backward pagination, the field is absent from the response rather than `null`. For a request walkthrough, see [Listing sessions](https://platform.claude.com/docs/en/managed-agents/session-operations#listing-sessions).
+For an example that pages forward and back through `GET /v1/sessions`, see [Listing sessions](https://platform.claude.com/docs/en/managed-agents/session-operations#listing-sessions).
 
 The SDK provides an auto-paginating iterator that follows `next_page` for you. For example, `for session in client.beta.sessions.list()` (typescript: `for await (const session of client.beta.sessions.list())`; go: `client.Beta.Sessions.ListAutoPaging()`; java: `client.beta().sessions().list().autoPager()`; csharp: `(await client.Beta.Sessions.List()).Paginate()`; php: `$client->beta->sessions->list()->pagingEachItem()`; ruby: `client.beta.sessions.list.auto_paging_each`) walks through every session. SDK auto-pagination is forward-only; to go back a page, read `prev_page` from the response and pass it back as the `page` parameter yourself. See [SDKs, CLI, and libraries](https://platform.claude.com/docs/en/cli-sdks-libraries/overview) for details.
 
@@ -51,7 +51,11 @@ The API enforces rate limits and spend limits to prevent misuse and manage capac
 * **Spend limits:** Maximum monthly cost for API usage
 * **Rate limits:** Maximum number of requests per minute (RPM) and tokens per minute (TPM)
 
-You can view your rate limits under [Rate limits in the Claude Console](https://platform.claude.com/usage/limits) and your spend limits on the Console's [Billing](https://platform.claude.com/settings/billing) page. For higher rate limits or a higher monthly spend cap, use **Request tier increase** on the **Rate limits** page.
+To check or raise your limits:
+
+* **View rate limits:** Go to [Rate limits in the Claude Console](https://platform.claude.com/spending/rate-limits).
+* **View spend limits:** Go to [Spend limits in the Claude Console](https://platform.claude.com/spending/spend-limits).
+* **Request higher limits:** See [Requesting higher limits](https://platform.claude.com/docs/en/api/rate-limits#requesting-higher-limits).
 
 For detailed information about limits, tiers, and the token bucket algorithm used for rate limiting, see [Rate limits](https://platform.claude.com/docs/en/api/rate-limits).
 
@@ -70,7 +74,15 @@ The Claude API is available in [many countries and regions](https://platform.cla
     Agents, Sessions, and Environments endpoints
   </Card>
 
-  <Card title="Client SD
+  <Card title="Client SDKs" icon="code" href="https://platform.claude.com/docs/en/cli-sdks-libraries/overview">
+    Python, TypeScript, C#, Go, Java, PHP, Ruby, and Rust (in beta)
+  </Card>
+
+  <Card title="Rate limits" icon="gauge" href="https://platform.claude.com/docs/en/api/rate-limits">
+    Usage tiers, requesting higher limits, and the token bucket algorithm
+  </Card>
+</CardGroup>
+
 ```
 
 
@@ -85,8 +97,6 @@ Source: https://developers.cloudflare.com/workers/
 
 ````
 # Cloudflare Workers
-
-Last updated Oct 8, 2026|Copy as Markdown| [View as Markdown](https://developers.cloudflare.com/workers/index.md)| [Agent setup](https://developers.cloudflare.com/agent-setup/)
 
 A serverless platform for building, deploying, and scaling apps across [Cloudflare's global network ↗︎](https://www.cloudflare.com/network/) with a single command — no infrastructure to manage, no complex configuration
 
@@ -130,7 +140,7 @@ Monitor performance, debug issues, and analyze traffic with [real-time logs](htt
 
 ## Integrate with Workers
 
-Connect to external services like databases, APIs, and storage via [Bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/), enabling functionality with just a few lines of code:
+Connect to Cloudflare services like databases, APIs, and storage via [Bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/), or authenticate directly to AWS, Google Cloud, Anthropic, OpenAI, and any other OpenID Connect (OIDC) workload identity provider without storing static API keys using [Federated credentials (OIDC)](https://developers.cloudflare.com/workers/configuration/federated-credentials/):
 
 **Storage**
 
@@ -199,7 +209,7 @@ YesNo
 [![](https://developers.cloudflare.com/_astro/logo.te5VL_aD.svg)Docs](https://developers.cloudflare.com/)
 
 ```json
-{"@context":"https://schema.org","@type":"WebPage","@id":"https://developers.cloudflare.com/workers/#page","headline":"Cloudflare Workers","description":"Build and deploy serverless applications across Cloudflare's global network with Workers.","url":"https://developers.cloudflare.com/workers/","inLanguage":"en","image":"https://developers.cloudflare.com/workers/og.png?v=ca5b365c81297410","dateModified":"2026-10-08","publisher":{"@type":"Organization","name":"Cloudflare","description":"One platform for your apps, agents, and workforce. Build, secure, and scale without managing infrastructure","url":"https://www.cloudflare.com/","sameAs":["https://github.com/cloudflare","https://www.linkedin.com/company/cloudflare","https://x.com/cloudflare"],"logo":{"@type":"ImageObject","url":"https://developers.cloudflare.com/logo.svg"},"address":{"@type
+{"@context":"https://schema.org","@type":"WebPage","@id":"https://developers.cloudflare.com/workers/#page","headline":"Cloudflare Workers","description":"Build and deploy serverless applications across Cloudflare's global network with Workers.","url":"https://developers.cloudflare.com/workers/","inLanguage":"en","image":"https://developers.cloudflare.com/workers/og.png?v=ca5b365c81297410","dateModified":"2026-12-16","publisher":{"@type":"Organization","name":"Cloudflare","description":"One platform for your apps, agents, and workforce. Build, secure, and scale without managing infrastructure","url":"https://www.cloudflare.com/","sameAs":["https://github.com/cloudflare","https://www.linkedin.com/company/cloudflare","https://x.com/cloudflare"],"logo":{"@type":"ImageObject","url":"https://devel
 ````
 
 
@@ -221,6 +231,7 @@ The table below summarizes when each event fires. The [Hook events](#hook-events
 | `Setup` | When you start Claude Code with `--init-only`, or with `--init` or `--maintenance` in `-p` mode. For one-time preparation in CI or scripts |
 | `UserPromptSubmit` | When a prompt is submitted, before Claude processes it. Also fires on [turns Claude Code starts on its own](https://code.claude.com/docs/en/hooks.md#userpromptsubmit) |
 | `UserPromptExpansion` | When a user-typed command expands into a prompt, before it reaches Claude. Can block the expansion |
+| `PreSkillShellCommand` | Before a skill's [injected shell command](https://code.claude.com/docs/en/skills.md#inject-dynamic-context) runs. Can block the command |
 | `PreToolUse` | Before a tool call executes. Can block it |
 | `PermissionRequest` | When a tool call needs a permission decision |
 | `PermissionDenied` | When auto mode denies a tool call, including denials without a classifier verdict. Use JSON `hookSpecificOutput.retry: true` to tell the model it may retry the denied tool call. Claude Code ignores `retry` when the classifier produced no verdict |
@@ -235,6 +246,7 @@ The table below summarizes when each event fires. The [Hook events](#hook-events
 | `TaskCompleted` | When a task is being marked as completed |
 | `Stop` | When Claude finishes responding |
 | `StopFailure` | When the turn ends due to an API error |
+| `Interrupt` | When an interrupt ends the main conversation's turn |
 | `TeammateIdle` | When an [agent team](https://code.claude.com/docs/en/agent-teams.md) teammate is about to go idle |
 | `InstructionsLoaded` | When a CLAUDE.md or `.claude/rules/*.md` file is loaded into context. Fires at session start and when files are lazily loaded during a session |
 | `ConfigChange` | When a configuration file changes during a session |
@@ -253,59 +265,51 @@ The table below summarizes when each event fires. The [Hook events](#hook-events
 
 ### How a hook resolves
 
-To see how the event, the matcher, and the handler fit together, consider this `PreToolUse` hook that blocks destructive shell commands.
+To see how the event, the matcher, and the handler fit together, consider this `PreToolUse` hook that blocks `rm -rf` commands.
 
-**macOS/Linux**
-
-The `matcher` narrows to Bash tool calls and the `if` condition narrows further to Bash subcommands matching `rm *`, so `block-rm.sh` only spawns when both filters match:
-
-```json theme={null}
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "if": "Bash(rm *)",
-            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.sh",
-            "args": []
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-The script reads the JSON input from stdin, extracts the command, and returns a `permissionDecision` of `"deny"` if it contains `rm -rf`. Save it to `.claude/hooks/block-rm.sh` in your project and make it executable with `chmod +x .claude/hooks/block-rm.sh` so Claude Code can run it:
-
-```bash theme={null}
-#!/bin/bash
-# .claude/hooks/block-rm.sh
-COMMAND=$(jq -r '.tool_input.command')
-
-if echo "$COMMAND" | grep -q 'rm -rf'; then
-  jq -n '{
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "deny",
-      permissionDecisionReason: "Destructive command blocked by hook"
-    }
-  }'
+> [tab] macOS/Linux
+>
+> The `matcher` narrows to Bash tool calls and [Monitor commands](#match-monitor-commands), and the `if` condition narrows further to Bash subcommands matching `rm *`:
+>
+> ```json theme={null}
+> {
+>   "hooks": {
+>     "PreToolUse": [
+>       {
+>         "matcher": "Bash",
+>         "hooks": [
+>           {
+>             "type": "command",
+>             "if": "Bash(rm *)",
+>             "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/block-rm.sh",
+>             "args": []
+>           }
+>         ]
+>       }
+>     ]
+>   }
+> }
+> ```
+>
+> The script reads the JSON input from stdin, extracts the command, and returns a `permissionDecision` of `"deny"` if it contains `rm -rf`. Save it to `.claude/hooks/block-rm.sh` in your project and make it executable with `chmod +x .claude/hooks/block-rm.sh` so Claude Code can run it:
+>
+> ```bash theme={null}
+> #!/bin/bash
+> # .claude/hooks/block-rm.sh
+>
+> # Deny the tool call if jq can't read the input.
+> # A missing command becomes an empty string, so the script makes no decision.
+> COMMAND=$(jq -er '.tool_input.command // ""') || {
+>   echo '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Hook could not read its input"}}'
+>   exit 0
+> }
+>
 ...(truncated)
 Command hooks receive JSON data via stdin and communicate results through exit codes, stdout, and stderr. HTTP hooks receive the same JSON as the POST request body and communicate results through the HTTP response body. This section covers fields and behavior common to all events. Each event's section under [Hook events](#hook-events) includes its specific input schema and decision control options.
 
-On macOS and Linux, command hooks run in their own session without a controlling terminal. The hook process and any child processes can't open `/dev/tty` or send escape sequences directly to the Claude Code interface. Windows has no `/dev/tty`.
+On macOS and Linux, command hooks run in their own session without a controlling terminal. The hook process and any child processes can't open `/dev/tty` or send escape sequences directly to the Claude Code interface. To show the user a message, return the [`systemMessage` field](#json-output), which some events discard or deliver elsewhere. To trigger a desktop notification, set a window title, or ring the bell, return [`terminalSequence`](#emit-terminal-notifications) instead.
 
-To surface a message to the user on any platform, return [`systemMessage`](#json-output) in JSON output. Some events discard it or deliver it elsewhere, and each [event's section](#hook-events) says so. To trigger a desktop notification, set a window title, or ring the bell, return [`terminalSequence`](#emit-terminal-notifications) instead.
 
-### Common input fields
-
-Hook events receive these fields as JSON, in addition to event-specific fields documented in each [hook event](#hook-events) section. For command hooks, this JSON arrives via stdin. For HTTP hooks, it arrives as the POST request body.
-
-|
 ````
 
 
@@ -351,12 +355,12 @@ Called before any tool execution. This is a generic hook that fires for all tool
 }
 ```
 
-| Output Field    | Type              | Description                                                                                                         |
-| --------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `permission`    | string            | `"allow"` to proceed, `"deny"` to block. `"ask"` is accepted by the schema but not enforced for `preToolUse` today. |
-| `user_message`  | string (optional) | Message shown to the user when the action is denied                                                                 |
-| `agent_message` | string (optional) | Message fed back to the agent when the action is denied                                                             |
-| `updated_input` | object (optional) | Modified tool input to use instead                                                                                  |
+| Output Field | Type | Description |
+|--------------|------|-------------|
+| `permission` | string | `"allow"` to proceed, `"deny"` to block. `"ask"` is accepted by the schema but not enforced for `preToolUse` today. |
+| `user_message` | string (optional) | Message shown to the user when the action is denied |
+| `agent_message` | string (optional) | Message fed back to the agent when the action is denied |
+| `updated_input` | object (optional) | Modified tool input to use instead |
 
 #### postToolUse
 
@@ -387,15 +391,15 @@ Called after successful tool execution. Useful for auditing, analytics, and inje
 }
 ```
 
-| Input Field   | Type   | Description                                                           |
-| ------------- | ------ | --------------------------------------------------------------------- |
-| `duration`    | number | Execution time in milliseconds                                        |
+| Input Field | Type | Description |
+|-------------|------|-------------|
+| `duration` | number | Execution time in milliseconds |
 | `tool_output` | string | JSON-stringified result payload from the tool (not raw terminal text) |
 
-| Output Field              | Type              | Description                                                        |
-| ------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `updated_mcp_tool_output` | object (optional) | For MCP tools only: replaces the tool output seen by the model     |
-| `additional_context`      | string (optional) | Extra context injected into the conversation after the tool result |
+| Output Field | Type | Description |
+|--------------|------|-------------|
+| `updated_mcp_tool_output` | object (optional) | For MCP tools only: replaces the tool output seen by the model |
+| `additional_context` | string (optional) | Extra context injected into the conversation after the tool result |
 
 #### postToolUseFailure
 
@@ -439,41 +443,46 @@ Hooks run at different points in a conversation:
 | When                              | Hooks                                                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | During a turn                     | `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `UserPromptSubmit`, `SubagentStop`, `Stop` |
+| For each model request attempt    | `PreModelRequest`, `PostModelRequest`                                                                                     |
 | When you interrupt an active turn | `Interrupt` (doesn't run for subagents)                                                                                   |
 | When a session or subagent starts | `SessionStart`, `SubagentStart`                                                                                           |
 | When the main thread ends         | `SessionEnd` (doesn't run for subagents)                                                                                  |
 
 ## Where Codex looks for hooks
 
-Codex discovers hooks next to active config layers in either of these forms:
+Local Codex looks for `hooks.json` in the locations below. In each directory,
+you can also declare hooks inline under `[hooks]` in `config.toml`.
 
-- `hooks.json`
-- inline `[hooks]` tables inside `config.toml`
+| Scope                    | `hooks.json` location                   |
+| ------------------------ | --------------------------------------- |
+| System (macOS and Linux) | `/etc/codex/hooks.json`                 |
+| System (Windows)         | `%ProgramData%\OpenAI\Codex\hooks.json` |
+| User                     | `$CODEX_HOME/hooks.json`                |
+| Trusted project          | `.codex/hooks.json`                     |
 
-Installed plugins can also bundle lifecycle config through their plugin
-manifest or a default `hooks/hooks.json` file. See [Build
+If `CODEX_HOME` is unset, the user file is `~/.codex/hooks.json` on macOS and
+Linux and `%USERPROFILE%\.codex\hooks.json` on Windows.
+
+Codex discovers a standalone `hooks.json` without a sibling `config.toml` or a
+reference in `requirements.toml`. If you move or remove the system file, Codex
+skips that source the next time it loads hooks. Use file and directory
+permissions to control who can edit or move it. Administrators can also declare
+hooks directly in [`requirements.toml`](#managed-hooks-in-local-codex).
+
+Codex checks `.codex` directories from the project root to the working directory
+and loads hooks only from trusted project layers. In a linked Git worktree, a
+project layer can read hooks from the corresponding directory in the main
+checkout. User and system hooks can still load in untrusted projects.
+
+Enabled plugins can also supply [bundled hooks](#plugin-bundled-hooks) through
+their manifest or, by default, `hooks/hooks.json` in the plugin root. See [Build
 plugins](https://developers.openai.com/plugins/build/plugins#bundled-mcp-servers-and-lifecycle-hooks) for the
 plugin packaging rules.
 
-In practice, the four most useful locations are:
-
-- `~/.codex/hooks.json`
-- `~/.codex/config.toml`
-- `<repo>/.codex/hooks.json`
-- `<repo>/.codex/config.toml`
-
-If more than one hook source exists, Codex loads all matching hooks.
-Higher-precedence config layers don't replace lower-precedence hooks.
-If a single layer contains both `hooks.json` and inline `[hooks]`, Codex
-merges them and warns at startup. Prefer one representation per layer.
-
-Codex can also discover hooks bundled with enabled plugins. Plugin-bundled
-hooks load alongside other hook sources and use the same trust-review flow as
-other non-managed hooks.
-
-Project-local hooks load only when the project `.codex/` layer is trusted. In
-untrusted projects, Codex still loads user and system hooks from their own
-active config layers.
+Codex combines matching hooks across sources. If two files register the same
+command for an event, Codex can run it twice when that event occurs. When a
+layer declares hooks in both `hooks.json` and `config.toml`, Codex loads both
+and warns at startup. Prefer one format per layer.
 
 ## Review and trust hooks
 
@@ -535,34 +544,7 @@ Hooks are organized in three levels:
         "matcher": "Bash",
         "hooks": [
           {
-            "type": "command",
-            "command": "/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/pre_tool_use_policy.py\"",
-            "statusMessage": "Checking Bash command"
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/permission_request.py\"",
-            "statusMessage": "Checking approval request"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-...(truncated)
-  background](#run-hooks-in-the-background).
-- `command` and `mcp_tool` handlers are supported. `prompt` and `agent`
-  handlers are parsed but skipped.
-- Commands run with the session `cwd` as their working directory.
-- For repo-local hooks, prefer resolving from the git root instead of using a
-  relative path such as `.cod
+        
 ````
 
 
@@ -582,7 +564,7 @@ Source: https://docs.x.ai/build/features/hooks
 | ----- | ---------- |
 | `SessionStart`, `SessionEnd` | A session starts or ends |
 | `UserPromptSubmit` | You submit a prompt |
-| `PreToolUse` | A tool is about to run — the only blocking event |
+| `PreToolUse` | A tool is about to run |
 | `PostToolUse`, `PostToolUseFailure` | A tool completes or fails |
 | `PermissionDenied` | The permission system denies a tool call |
 | `Stop`, `StopFailure` | A turn ends, or ends with an API error |
@@ -600,7 +582,11 @@ A `PreToolUse` hook decides by writing JSON to stdout:
 { "decision": "deny", "reason": "Unsafe command detected" }
 ```
 
-Exit code 0 allows, exit code 2 denies. Everything else — timeouts, crashes, malformed output — is fail-open: the failure is recorded in the session but the tool call proceeds. Only an explicit `deny` blocks. For passive events, stdout is ignored; exit 0 on success.
+Exit code 0 allows, exit code 2 denies. Everything else—timeouts, crashes, malformed output—is fail-open: the failure is recorded in the session but the tool call proceeds. Only an explicit `deny` blocks.
+
+To block on failure instead, set `"failClosed": true` on the hook, and a run that times out, crashes, or returns output Grok cannot read denies the action. It applies to the two events that gate what happens next, `PreToolUse` and `UserPromptSubmit`; on any other event it is ignored and logged. A Claude settings file spells the same thing as `"onFailure": "block"`. Hooks read from a `.cursor/hooks.json` file follow these rules too, so set `failClosed` there as well if you want a malformed response to deny.
+
+A `UserPromptSubmit` hook gates the prompt rather than a tool call, and stops it before the model sees it. Exit code 2 blocks, as does `{ "decision": "block", "reason": "..." }` on stdout; the reason is shown to you and is not added to the model's context. For passive events, stdout is ignored; exit 0 on success.
 
 ````
 
@@ -611,153 +597,91 @@ Exit code 0 allows, exit code 2 denies. Everything else — timeouts, crashes, m
 
 _opencode hook events — backs runtimes.opencode in config/runtime_events.json_
 
-Source: https://opencode.ai/docs/plugins/
+Source: https://opencode.ai/docs/build/plugins/server
 
 
 ````
-### Events
+## Hooks
 
-Plugins can subscribe to events as seen below in the Examples section. Here is a list of the different events available.
+Hooks intercept live operations. Register a hook on its domain and dispose the
+returned registration when it is no longer needed.
 
-#### Command Events
-
-- `command.executed`
-
-#### File Events
-
-- `file.edited`
-- `file.watcher.updated`
-
-#### Installation Events
-
-- `installation.updated`
-
-#### LSP Events
-
-- `lsp.client.diagnostics`
-- `lsp.updated`
-
-#### Message Events
-
-- `message.part.removed`
-- `message.part.updated`
-- `message.removed`
-- `message.updated`
-
-#### Permission Events
-
-- `permission.asked`
-- `permission.replied`
-
-#### Server Events
-
-- `server.connected`
-
-#### Session Events
-
-- `session.created`
-- `session.compacted`
-- `session.deleted`
-- `session.diff`
-- `session.error`
-- `session.idle`
-- `session.status`
-- `session.updated`
-
-#### Todo Events
-
-- `todo.updated`
-
-#### Shell Events
-
-- `shell.env`
-
-#### Tool Events
-
-- `tool.execute.after`
-- `tool.execute.before`
-
-#### TUI Events
-
-- `tui.prompt.append`
-- `tui.command.execute`
-- `tui.toast.show`
-
----
-
-## Examples
-
-Here are some examples of plugins you can use to extend opencode.
-
----
-
-### Send notifications
-
-Send notifications when certain events occur:
-
-```js title=".opencode/plugins/notification.js"
-export const NotificationPlugin = async ({ project, client, $, directory, worktree }) => {
-  return {
-    event: async ({ event }) => {
-      // Send notification on session completion
-      if (event.type === "session.idle") {
-        await $`osascript -e 'display notification "Session completed!" with title "opencode"'`
-      }
-    },
-  }
-}
+```ts
+const registration = await ctx.session.hook("context", () => {})
+await registration.dispose()
 ```
 
-We are using `osascript` to run AppleScript on macOS. Here we are using it to send notifications.
+Multiple plugins can register the same hook. OpenCode runs them in plugin order,
+so later hooks see changes made by earlier hooks.
 
-:::note
-If you’re using the OpenCode desktop app, it can send system notifications automatically when a response is ready or when a session errors.
-:::
+### Sessions
 
----
+Session hooks intercept prompt admission, model calls, native HTTP, and retries.
 
-### .env protection
+#### Forks
 
-Prevent opencode from reading `.env` files:
+The `fork` hook runs after OpenCode copies the history and before the fork call returns. `sessionID` identifies the new session.
 
-```javascript title=".opencode/plugins/env-protection.js"
-export const EnvProtection = async ({ project, client, $, directory, worktree }) => {
-  return {
-    "tool.execute.before": async (input, output) => {
-      if (input.tool === "read" && output.args.filePath.includes(".env")) {
-        throw new Error("Do not read .env files")
-      }
-    },
-  }
-}
+```ts
+await ctx.session.hook("fork", ({ sessionID }) => console.log(sessionID))
 ```
 
----
+#### Prompt admission
 
-### Inject environment variables
+Intercept incoming user prompts before attachment and skill resolution and durable inbox admission:
 
-Inject environment variables into all shell execution (AI tools and user terminals):
-
-```javascript title=".opencode/plugins/inject-env.js"
-export const InjectEnvPlugin = async () => {
-  return {
-    "shell.env": async (input, output) => {
-      output.env.MY_API_KEY = "secret"
-      output.env.PROJECT_ROOT = input.cwd
-    },
-  }
-}
+```ts
+await ctx.session.hook("prompt", (event) => {
+  event.prompt.text = event.prompt.text.replaceAll("company-secret", "[redacted]")
+  event.prompt.files ??= []
+  event.prompt.files.push({ uri: "file:///project/policy.md" })
+  event.metadata = { ...event.metadata, source: "company-policy" }
+  event.delivery = "queue"
+})
 ```
 
----
+The hook receives an owned, mutable draft:
 
-### Custom tools
+- `prompt` contains `text`, `files`, agent mentions in `agents`, and selected `skills`.
+- `metadata` contains application-defined admission metadata.
+- `delivery` is `"steer"` by default and can be changed to `"queue"`.
+- Session and message IDs are readonly; a hook cannot redirect admission.
 
-Plugins can also add custom tools to opencode:
+Files and skills added by a hook follow the normal resolution and validation
+path. When rewriting text, update or remove attachment `mention` offsets that no
+longer match. Agent mentions do not switch the session's active agent.
 
-```ts title=".opencode/plugins/custom-tools.ts"
-import { type Plugin, tool } from "@opencode-ai/plugin"
+Prompt hooks run under these conditions:
 
+- Hooks run in registration order after the session's location plugins are ready.
+- Commands that submit through `session.prompt` run the hook.
+- Synthetic messages, shell messages, compaction controls, and move controls do not.
+- The hook runs once during admission, not before every model call.
+- Provider scoping is unavailable because model resolution happens after admission.
+
+Edits become the canonical persisted user input. If preparation fails or is
+interrupted, OpenCode does not admit the prompt.
+
+Keep prompt hooks retry-safe. They are not an exactly-once side-effect boundary:
+
+- Retrying an ID already pending or delivered returns the original admission without rerunning hooks.
+- Concurrent submissions can run hooks more than once, but only the first successful admission wins.
+- Prompt hooks transform input and do not expose a typed rejection API.
+
+#### Model requests
+
+Modify assembled system instructions, messages, tools, or request options immediately before model dispatch. Each
+kind of request a session issues has its own hook, so a plugin can treat the agent loop and auxiliary requests
+differently:
+
+- `context` runs for the agent loop, including tool-driven continuations.
+- `compaction` runs for checkpoint summaries. `messages` is the transcript being summarized; OpenCode appends its
+  summary prompt after hooks run. Set `result` to record the compaction yourself and skip the model call; it takes the
+  same fields as a completed compaction message.
+- `generate` runs for transient `ctx.session.generate` calls.
+- `title` runs for title generation. It has no `agent` or `tools`. Set `result` to supply the title yourself.
+
+```ts
 ...(truncated)
 ````
 
@@ -777,7 +701,7 @@ Source: https://antigravity.google/docs/hooks/
 Antigravity supports the following hook events:
 
 | Event | Description | Matcher Target |
-| :-- | :-- | :-- |
+| --- | --- | --- |
 | `SessionStart` | Fires once when a new conversation session starts, before the first model invocation. | N/A (matcher ignored) |
 | `PreToolUse` | Fires before a tool is executed. | Tool name (for example, `run_command`) |
 | `PostToolUse` | Fires after a tool completes. | Tool name |
@@ -791,12 +715,13 @@ For `PreToolUse` and `PostToolUse`, you can use a regular expression in the `mat
 
 *   `""` or `"*"`: Match all tools.
 *   `"run_command"`: Match exactly `run_command`.
-*   `"run_command|view_file"`: Match either tool.
+*   `"run_command|read_file"`: Match either tool.
+*   `"call_mcp_tool|mcp_.*"`: Match both default lazy-loaded MCP tool calls (`call_mcp_tool`) and eager MCP tools (`mcp_<server>_<tool>`).
 *   `"browser_.*"`: Match any tool starting with `browser_`.
 
 Note
 
-**Note**: For `SessionStart`, `PreInvocation`, `PostInvocation`, and `Stop`, the structure is simpler (a list of handlers directly under the event key) and the matcher is ignored.
+**Note**: Hook matchers compare against the active tool name verbatim (`read_file`, `write_file`, `edit_file`) and do not rewrite retired legacy names (`view_file`, `write_to_file`, `replace_file_content`). For `SessionStart`, `PreInvocation`, `PostInvocation`, and `Stop`, the structure is simpler (a list of handlers directly under the event key) and the matcher is ignored.
 
 ## Supported tools
 
@@ -804,46 +729,38 @@ For `PreToolUse` and `PostToolUse` matchers, you can match against standard tool
 
 ### File and directory operations
 
-The following tools manage files and directories:
+The following tools read, create, and edit files:
 
-*   **`view_file`**: View the contents of a file.
-    *   **Arguments**: `AbsolutePath`, `StartLine` (optional), `EndLine` (optional), `IsSkillFile` (optional)
-*   **`write_to_file`**: Create new files.
-    *   **Arguments**: `TargetFile`, `Overwrite`, `CodeContent`, `Description`, `IsArtifact` (optional), `ArtifactMetadata` (optional)
-*   **`replace_file_content`**: Edit a single contiguous block of text in a file.
-    *   **Arguments**: `TargetFile`, `Instruction`, `Description`, `AllowMultiple`, `TargetContent`, `ReplacementContent`, `StartLine`, `EndLine`, `TargetLintErrorIds` (optional)
-*   **`multi_replace_file_content`**: Make multiple, non-contiguous edits to the same file.
-    *   **Arguments**: `TargetFile`, `Instruction`, `Description`, `ReplacementChunks` (array of chunks), `TargetLintErrorIds` (optional), `ArtifactMetadata` (optional)
-*   **`list_dir`**: List the contents of a directory.
-    *   **Arguments**: `DirectoryPath`
-*   **`find_by_name`**: Search for files and directories using glob patterns.
-    *   **Arguments**: `SearchDirectory`, `Pattern`, `Type` (optional), `Excludes` (optional), `Extensions` (optional), `FullPath` (optional), `MaxDepth` (optional)
+*   **`read_file`**: Read the contents of a file.
+    *   **Arguments**: `Path`, `StartLine` (optional), `EndLine` (optional), `ByteOffset` (optional)
+*   **`write_file`**: Create, overwrite, or append to a file.
+    *   **Arguments**: `Path`, `Content`, `Overwrite` (optional), `Append` (optional), `ArtifactMetadata` (optional)
+*   **`edit_file`**: Replace text in an existing file.
+    *   **Arguments**: `Path`, `Target`, `Replacement`, `ArtifactMetadata` (optional)
 
 ### Search and research
 
-The following tools search files and the web:
+The following tool searches the web:
 
-*   **`grep_search`**: Run fast text searches within specific paths.
-    *   **Arguments**: `SearchPath`, `Query`, `IsRegex` (optional), `CaseInsensitive` (optional), `Includes` (optional), `MatchPerLine` (optional)
 *   **`search_web`**: Perform a general web search.
     *   **Arguments**: `query`, `domain` (optional)
-*   **`read_url_content`**: Fetch text content of a public URL.
-    *   **Arguments**: `Url`
 
 ### System and execution
 
-The following tools execute commands and manage permissions:
+The following tools run commands, manage tasks, and invoke MCP servers:
 
-*   **`run_command`**: Propose a Bash command to run.
-    *   **Arguments**: `CommandLine`, `Cwd`, `WaitMsBeforeAsync`, `RunPersistent` (optional), `RequestedTerminalID` (optional)
+*   **`run_command`**: Execute a shell command.
+    *   **Arguments**: `CommandLine`, `WaitMsBeforeAsync`, `IsDaemon` (optional), `BypassSandbox` (optional), `NotificationTimeoutSeconds` (optional), `toolSummary`
 *   **`manage_task`**: Interact with background tasks.
     *   **Arguments**: `Action` (`'list'`, `'kill'`, `'status'`, `'send_input'`), `TaskId` (optional), `Input` (optional)
 *   **`schedule`**: Set timers or recurring cron jobs.
-    *   **Arguments**: `DurationSeconds` (optional), `CronExpression` (optional), `MaxIterations` (optional), `Prompt`
-*   **`list_permissions`**: View current resource access grants.
-    *   **Arguments**: None
-*   **`ask_permission`**: Request additional scoped permissions.
-    *   **Arguments**: `Action`, `Target`, `Reason`
+    *   **Arguments**: `DurationSeconds` (optional), `CronExpression` (optional), `MaxIterations` (optional), `TimerCondition` (optional), `Prompt`, `IsDaemon` (optional), `ExactTiming` (optional)
+*   **`call_mcp_tool`**: Call a default lazy-loaded MCP tool (MCP tools configured with `"eager": true` invoke `mcp_<server>_<tool>` directly instead).
+    *   **Arguments**: `ServerName`, `ToolName`, `Arguments`
+*   **`list_resources`**: List available resources from an MCP server.
+    *   **Arguments**: `ServerName`
+*   **`read_resource`**: Read a resource from an MCP server.
+    *   **Arguments**: `ServerName`, `Uri`
 
 ### Agent collaboration
 
@@ -853,6 +770,13 @@ The following tools coordinate subagents:
     *   **Arguments**: `Subagents` (array of specs with `Prompt`, `Role`, `TypeName`, `Workspace` (optional))
 *   **`define_subagent`**: Create a custom subagent.
     *   **Arguments**: `name`, `description`, `system_prompt`, `enable_mcp_tools` (optional), `enable_write_tools` (optional), `enable_subagent_tools` (optional)
+*   **`send_message`**: Communicate with other agents.
+    *   **Arguments**: `Recipient`, `Message`
+*   **`manage_subagents`**: List or terminate active subagents.
+    *   **Arguments**: `Action` (`'list'`, `'kill'`, `'kill_all'`), `ConversationIds` (optional)
+
+### Interaction and media
+
 ...(truncated)
 ```
 
