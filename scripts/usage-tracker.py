@@ -18,7 +18,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cek_paths import atomic_write_json, load_json, resolve_state_dir, state_lock, state_update  # noqa: E402
+from cek_paths import (  # noqa: E402
+    atomic_write_json,
+    load_json,
+    resolve_state_dir,
+    state_lock,
+    state_update,
+    state_writes_allowed,
+)
 
 PROJECT_DIR      = Path(os.environ.get("CLAUDE_PROJECT_DIR", "."))
 # Was PROJECT_DIR/.claude/session, which ignored worktree redirection: in a
@@ -352,6 +359,11 @@ def run_hook():
     try:
         ev = json.loads(raw)
     except Exception:
+        sys.exit(0)
+    # Outside a git repo (or in $HOME / ~/.claude) state_lock() refuses and
+    # yields False, which accumulate() would report as a lock timeout and
+    # fail the Stop hook. The shell hooks skip silently here; match them.
+    if not state_writes_allowed(PROJECT_DIR):
         sys.exit(0)
     tier = get_tier()
     m    = ingest(ev)
